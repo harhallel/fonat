@@ -1,9 +1,8 @@
 {
-  "version": "0.4.0",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.4.0.exe",
+  "version": "0.5.0",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.5.0.exe",
   "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
-  "page": "https://harhallel.github.io/fonat/",
-  "size": 112969821,
-  "notes": "מתקין אמיתי לווינדוס, כפתור תפריט במקום הנכון, תגי גליף ממלאים את הריבוע, מיון וחיפוש בכל חלונית סינון, Adobe בתוך רשימת התגיות, תיקון שדה הטקסט לתצוגה.",
-  "published": "2026-12-29"
+  "size": 112974335,
+  "sha256": "7d94c18fc68fa2d23bb1d74c357a32e6b7a5a7bcd836e5fef5f5793386cc5e7d",
+  "page": "https://harhallel.github.io/fonat/"
 }
