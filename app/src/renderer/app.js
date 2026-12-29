@@ -1628,6 +1628,10 @@ function refreshPreview() {
     const f = state.byKey.get(state.compare[0] || '');
     el.innerHTML = pvCell(f, pvText());
   });
+  /* the line and the badges were rebuilt, so the new nodes have no face on them yet: the
+     observer is pointed at them again and hydrates the ones on screen. without this every
+     row drops to the interface font the moment the sample text changes */
+  observe();
   if (!$('#compare').hidden) renderCompare();
 }
 function applySize() {
