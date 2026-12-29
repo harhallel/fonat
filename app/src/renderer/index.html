@@ -19,10 +19,6 @@
         <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
         <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>
       </button>
-      <button class="pill" id="bulkToggle" title="בחירה מרובה לשינוי קטגוריה, תגיות ואוספים בבת אחת">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-        בחירה
-      </button>
       <button class="icon-btn" id="reload" title="סריקה מחדש של הגופנים">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4.5v5h-5"/></svg>
       </button>
@@ -52,8 +48,13 @@
       <button class="pill" id="tFav" title="רק מועדפים">מועדפים</button>
       <button class="pill" id="tViewed" title="גופנים שנצפו לאחרונה">נצפו לאחרונה</button>
       <button class="pill" id="tRate" title="מיון לפי דירוג והסתרת מה שלא אהבת">דירוג<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="pill" id="bulkToggle" title="בחירה מרובה לשינוי קטגוריה, תגיות ואוספים בבת אחת">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M8 12.2l2.7 2.7L16.2 9"/></svg>
+        בחירה
+      </button>
       <div class="spacer"></div>
-      <button class="pill" id="sortBtn" title="היפוך סדר המיון">א–ת</button>
+      <button class="pill" id="sortBtn" title="היפוך סדר המיון">A–Z</button>
+      <button class="pill" id="resetView" hidden title="החזרת התצוגה לברירת מחדל: מיון, סינון, טקסט וגודל">איפוס תצוגה</button>
     </div>
     <div class="row2">
       <span class="pv-label">טקסט לתצוגה</span>
@@ -81,6 +82,10 @@
     <button class="gback" id="gBack" title="חזרה לרשימה" aria-label="חזרה">→</button>
     <h2 class="gname" id="gName"></h2>
     <div class="gmeta" id="gMeta"></div>
+    <button class="pill icon" id="gTheme" title="מצב בהיר או כהה" aria-label="החלפת מצב תצוגה">
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>
+    </button>
   </header>
   <div class="gstyles" id="gStyles"></div>
   <div class="gprev">

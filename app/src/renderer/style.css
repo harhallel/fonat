@@ -273,7 +273,7 @@ html[data-theme="light"] .ico-moon{display:none}
 .gbadge{font-size:14px;line-height:1;opacity:.95;display:inline-block;min-height:14px}
 /* row badges: the mark is fitted to its own ink box, so it fills the square and sits centered */
 .badge.s-gl .gbadge{display:block;width:16px;height:14px;font-size:14px;line-height:14px;text-align:center;opacity:.95}
-.badge.s-gl .gbadge.mfit{font-size:0;line-height:0;opacity:1;background-color:currentColor;
+.badge.s-gl .gbadge.mfit{font-size:0;line-height:0;opacity:1;width:16px;height:16px;background-color:currentColor;
   -webkit-mask-image:var(--m);-webkit-mask-size:contain;-webkit-mask-position:center;-webkit-mask-repeat:no-repeat;
   mask-image:var(--m);mask-size:contain;mask-position:center;mask-repeat:no-repeat}
 .new-wrap{margin:0 0 14px}
@@ -326,8 +326,8 @@ html[data-theme="light"] .ico-moon{display:none}
 .gsec{margin-bottom:26px}
 .gsec h3{font-size:13px;font-weight:600;color:var(--ink2);margin:0 0 10px;display:flex;align-items:center;gap:7px}
 .gsec h3 b{color:var(--ink3);font-weight:500;font-size:11.5px}
-.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
-.ggrid.alts{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--gcell,52px),1fr));gap:6px}
+.ggrid.alts{grid-template-columns:repeat(auto-fill,minmax(calc(var(--gcell,52px) + 12px),1fr))}
 .gcell{aspect-ratio:1;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);
   border-radius:9px;padding:9px;cursor:pointer;transition:border-color .12s,background .12s,transform .12s;content-visibility:auto;contain-intrinsic-size:52px}
 .gcell:hover{border-color:var(--amber-line);background:var(--panel2);transform:translateY(-1px)}
@@ -358,7 +358,7 @@ html[data-theme="light"] .ico-moon{display:none}
 .badge.s-he,.badge.s-en,.badge.s-more,.badge.s-gl{justify-content:center;padding:0;flex:none}
 .badge.s-he{width:31px}
 .badge.s-en{width:24px}
-.badge.s-gl{width:22px;min-width:22px}
+.badge.s-gl{width:30px;min-width:30px;padding:2px 0;height:auto}
 .badge.s-more{width:19px}
 .bgrp .chip.fchip{width:22px;max-width:22px;justify-content:center;padding:0;flex:none;overflow:hidden}
 .pill.upd{color:var(--amber2);border-color:var(--amber-line);background:var(--amber-dim);gap:7px}
@@ -596,3 +596,82 @@ input[type=range]::-webkit-slider-thumb{border-radius:0;width:9px;height:16px;ba
 .row:has(.styles.expanded) .row-top{flex-wrap:wrap;row-gap:5px}
 .styles.expanded{flex:1 1 100%;order:6;max-height:none;flex-wrap:wrap;overflow:visible}
 .styles.expanded .sty.less{color:var(--amber2);border:1px solid var(--amber-line);padding:0 7px}
+/* an opened list that fits on the row's own line stays there */
+.styles.open{max-height:none;overflow:visible;flex-wrap:nowrap}
+.styles.open .sty.less{color:var(--amber2);border:1px solid var(--amber-line);padding:0 7px}
+
+/* the missing-language badge: the interface font, never the preview face */
+.pv-tag{font-family:var(--ui);font-size:11px;font-style:normal;font-weight:500;letter-spacing:0;flex:none;
+  color:var(--ink3);border:1px solid var(--line);border-radius:6px;padding:2px 7px;
+  margin-inline-start:10px;vertical-align:middle;white-space:nowrap;display:inline-block;
+  line-height:1.5;opacity:1}
+
+/* ======================================================================
+   0.6 dark paper, colour pass from the review: clearer tiers, a hairline
+   that reads, chips that hold their column, and the yellow kept for the
+   few marks that carry meaning. light theme is untouched on purpose.
+   ====================================================================== */
+html:not([data-theme="light"]){
+  --ink:#f5eddf; --ink2:#c6bbd8; --ink3:#a99ebe;
+  --line:#473c60; --line2:#786a9e;
+  --amber:#e3b44b; --amber2:#e3b44b; --acc:#e3b44b;
+  --amber-dim:rgba(227,180,75,.13); --amber-line:rgba(227,180,75,.55);
+  --teal:#8fd3c6; --ov:198,187,216;
+  --panel2:#2c2344; --pop-bg:#2c2344; --hover-solid:#322846; --tray-bg:#2a2240;
+  --sel-bg:#3f3357; --toast-bg:#3f3357; --toast-fg:#f5eddf; --scroll:#4a3f63;
+}
+html:not([data-theme="light"]) .row.sel{box-shadow:inset 3px 0 0 var(--amber)}
+html:not([data-theme="light"]) .search input:focus,
+html:not([data-theme="light"]) .pv-input:focus,
+html:not([data-theme="light"]) .pop-input:focus,
+html:not([data-theme="light"]) .pop-search:focus,
+html:not([data-theme="light"]) .cmp-edit:focus{border-color:var(--line2);background:#2c2344}
+html:not([data-theme="light"]) .btn.primary{background:var(--raise);color:var(--ink);border-color:var(--line2)}
+html:not([data-theme="light"]) .btn.primary:hover{background:var(--hover-solid);border-color:var(--line2)}
+html:not([data-theme="light"]) .act.on{color:var(--ink)}
+html:not([data-theme="light"]) .act.on.add{background:var(--raise);color:var(--ink)}
+html:not([data-theme="light"]) .chip,
+html:not([data-theme="light"]) .badge{background:#332a47;border-color:#473c60}
+html:not([data-theme="light"]) .chip{color:var(--ink3);font-size:11px}
+html:not([data-theme="light"]) .badge{font-size:11px}
+html:not([data-theme="light"]) .badge.s-he.on{color:var(--teal);background:#332a47;border-color:#473c60}
+html:not([data-theme="light"]) .badge.s-en.on{color:var(--ink2);background:#332a47;border-color:#473c60}
+html:not([data-theme="light"]) .badge.s-more.on{color:var(--violet);background:#332a47;border-color:#473c60}
+html:not([data-theme="light"]) .badge.src{color:var(--violet);background:#332a47;border-color:#473c60}
+html:not([data-theme="light"]) .chip.tag{color:var(--ink2);background:#332a47;border-color:#473c60}
+html:not([data-theme="light"]) .chip.coll{color:var(--violet);background:#332a47;border-color:#473c60}
+html:not([data-theme="light"]) .row-top .meta > .chip,
+html:not([data-theme="light"]) .row-top .meta > .badge.src{max-width:124px}
+html:not([data-theme="light"]) input,
+html:not([data-theme="light"]) textarea{background:#2c2344}
+html:not([data-theme="light"]) ::placeholder{color:#a99ebe}
+html:not([data-theme="light"]) .fam{color:#c6bbd8}
+html:not([data-theme="light"]) .sty.on{color:#c6bbd8}
+html:not([data-theme="light"]) .row-pv .pv{color:var(--ink)}
+
+/* the character's own alternates, inside the zoom */
+.gzoom-alts{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;max-height:230px;overflow:auto}
+.gzoom-alts-head{font-size:11.5px;color:var(--ink3);margin-bottom:8px}
+.gzoom-alts-head b{color:var(--ink2);font-weight:600;margin-inline-start:5px}
+.gzoom-box{max-width:min(680px,92vw);max-height:88vh;overflow:auto}
+.gcell.labelled{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 4px 3px}
+.gcell.labelled svg{flex:1 1 auto;min-height:0;width:auto;height:auto;max-height:100%}
+.gcell-tag{flex:none;font-size:9.5px;line-height:1.1;color:var(--ink3);text-align:center;pointer-events:none;white-space:nowrap}
+.galt-how{font-size:10.5px;color:var(--ink3);opacity:.8;margin-inline-start:8px;font-weight:400}
+.gzoom-how{font-size:11px;line-height:1.5;color:var(--ink3);max-width:420px;margin-top:2px}
+/* a menu open over the window bar: the bar stops swallowing clicks until it closes */
+body.pop-open .topbar,body.pop-open .ghead{-webkit-app-region:no-drag}
+/* a sample the font cannot really set is shown faded, the way the old preview read,
+   while the badge beside it says why */
+.pv.miss,.pv.miss.loaded{opacity:.42}
+html[data-theme="light"] .pv.miss,html[data-theme="light"] .pv.miss.loaded{opacity:.38}
+
+/* foundry suggestions: the names already in use, offered before a new one is typed */
+.pop-sug{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pop-sug-h{font-size:10.5px;color:var(--ink3);flex:none}
+.pop-sug-i{border:1px solid var(--line2);background:var(--panel2);color:var(--ink2);font:inherit;
+  font-size:11.5px;padding:3px 9px;cursor:pointer;border-radius:0}
+.pop-sug-i:hover{border-color:var(--amber-line);color:var(--ink)}
+/* a feature badge the font cannot draw: the column stays, the box disappears */
+.badge.gl-empty{border-color:transparent;background:transparent}
+.badge.gl-empty .gbadge{color:transparent;background:none}

@@ -7,12 +7,14 @@ contextBridge.exposeInMainWorld('gopniya', {
   setState: (obj) => ipcRenderer.send('state:set', obj),
   info: () => ipcRenderer.invoke('app:info'),
   glyphs: (file, ps) => ipcRenderer.invoke('font:glyphs', file, ps),
+  marks: (file, ps) => ipcRenderer.invoke('font:marks', file, ps),
   checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
   openUrl: (u) => ipcRenderer.invoke('app:openUrl', u),
   downloadUpdate: (meta) => ipcRenderer.invoke('app:downloadUpdate', meta),
   installUpdate: () => ipcRenderer.invoke('app:installUpdate'),
   installOnQuit: (on) => ipcRenderer.invoke('app:installOnQuit', on),
   setTheme: (t) => ipcRenderer.invoke('app:setTheme', t),
+  copyRich: (p) => ipcRenderer.invoke('clip:write', p),
   updateReady: () => ipcRenderer.invoke('app:updateReady'),
   onUpdateState: (cb) => ipcRenderer.on('update:state', (e, s) => cb(s))
 });

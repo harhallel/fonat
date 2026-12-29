@@ -10,13 +10,32 @@ const CATS = [
   { id: 'hand',       label: 'כתב יד',      color: '#f0a6c8', light: '#b8557f' },
   { id: 'scriptural', label: 'מקראי',       color: '#b39ddb', light: '#6b4a9e' },
   { id: 'decorative', label: 'דקורטיבי',    color: '#f5a97f', light: '#c26a33' },
-  { id: 'display',    label: 'תצוגה',       color: '#c3dd7e', light: '#7a8f2a' },
   { id: 'body',       label: 'טקסט רץ',     color: '#9ad1ff', light: '#2f6f9e' },
-  { id: 'headings',   label: 'כותרות',      color: '#ffb86b', light: '#b06a1f' },
+  { id: 'headings',   label: 'כותרות',      color: '#c3dd7e', light: '#7a8f2a' },
   { id: 'unknown',    label: 'לא מסווג',    color: '#9aa0aa', light: '#6d7480' }
 ];
 const CAT_BY_ID = {};
 CATS.forEach(c => { CAT_BY_ID[c.id] = c; });
+
+/* "תצוגה" was merged into "כותרות". Manual assignments saved under the removed id move
+   across, so a font that sat in it never falls back to unclassified. */
+const MERGED_CATS = { display: 'headings' };
+/* a font is unclassified only while nothing else applies: the moment it carries a real
+   category the "unknown" entry goes, so it leaves לא מסווג in the counts and the filter too. */
+function cleanCats(v) {
+  if (typeof v === 'string') return MERGED_CATS[v] || v;
+  if (!Array.isArray(v)) return v;
+  const out = [];
+  for (const id of v) {
+    const to = MERGED_CATS[id] || id;
+    if (to && out.indexOf(to) === -1) out.push(to);
+  }
+  if (out.length > 1) {
+    const i = out.indexOf('unknown');
+    if (i !== -1) out.splice(i, 1);
+  }
+  return out;
+}
 
 const SCRIPTS = [
   { id: 'he', label: 'עברית' }, { id: 'latin', label: 'לטינית' },
@@ -41,7 +60,7 @@ const state = {
   favView: false, viewedView: false,
   dir: 'asc',
   preview: PANGS.he, size: 32,
-  favorites: [], customCats: [], ratings: {}, overrides: {}, tagsByFamily: {}, collections: [], viewed: {},
+  favorites: [], customCats: [], ratings: {}, overrides: {}, tagsByFamily: {}, tagNames: [], collections: [], viewed: {},
   theme: 'dark',
   compare: [], bulk: false, sel: new Set(),
   loaded: false
@@ -53,7 +72,7 @@ function serialize() {
   return {
     preview: state.preview, size: state.size, dir: state.dir, theme: state.theme,
     rateSort: state.rateSort, hideDisliked: state.hideDisliked, knownKeys: state.knownKeys,
-    favorites: state.favorites, customCats: state.customCats, ratings: state.ratings, overrides: state.overrides, tags: state.tagsByFamily,
+    favorites: state.favorites, customCats: state.customCats, ratings: state.ratings, overrides: state.overrides, tags: state.tagsByFamily, tagNames: state.tagNames,
     collections: state.collections, viewed: state.viewed,
   };
 }
@@ -61,6 +80,16 @@ function applyTheme() {
   document.documentElement.dataset.theme = state.theme === 'light' ? 'light' : 'dark';
   /* the window buttons are part of the header, so they change with the paper */
   try { window.gopniya.setTheme(state.theme); } catch (e) {}
+}
+/* the paper flips from either screen: the list and the single-font view share it */
+function toggleTheme() {
+  state.theme = state.theme === 'light' ? 'dark' : 'light';
+  applyTheme();
+  renderList(); renderPills();
+  $$('.row-pv .pv', listEl).slice(0, 30).forEach(hydrate);
+  if (!$('#sidePanel').hidden) renderPanel();
+  if (!$('#gscreen').hidden && state.glyphKey) applyGlyphPreview();
+  scheduleSave();
 }
 function scheduleSave() {
   clearTimeout(saveTimer);
@@ -76,11 +105,22 @@ function applySaved(s) {
   if (Array.isArray(s.knownKeys)) state.knownKeys = s.knownKeys;
   if (s.hideDisliked === true) state.hideDisliked = true;
   if (Array.isArray(s.favorites)) state.favorites = s.favorites.filter(x => typeof x === 'string');
-  if (Array.isArray(s.customCats)) { state.customCats = s.customCats.filter(c => c && c.id && c.label); rebuildCatIndex(); }
+  if (Array.isArray(s.customCats)) { state.customCats = s.customCats.filter(c => c && c.id && c.label && !MERGED_CATS[c.id]); rebuildCatIndex(); }
   if (s.ratings && typeof s.ratings === 'object') state.ratings = s.ratings;
   else if (Array.isArray(s.favorites)) { for (const k of state.favorites) state.ratings[k] = 1; }
-  if (s.overrides && typeof s.overrides === 'object') state.overrides = s.overrides;
+  if (s.overrides && typeof s.overrides === 'object') {
+    const ov = {};
+    for (const k in s.overrides) ov[k] = cleanCats(s.overrides[k]);
+    state.overrides = ov;
+  }
   if (s.tags && typeof s.tags === 'object') state.tagsByFamily = s.tags;
+  /* the tag list is its own thing: a tag stays available after the last font stops using
+     it, so unticking one does not throw the name away. older saves only have the per-font
+     map, so their names are lifted into the list on load. */
+  if (Array.isArray(s.tagNames)) state.tagNames = s.tagNames.filter(x => typeof x === 'string');
+  for (const k in state.tagsByFamily) (state.tagsByFamily[k] || []).forEach(t => {
+    if (state.tagNames.indexOf(t) === -1) state.tagNames.push(t);
+  });
   if (Array.isArray(s.collections)) state.collections = s.collections.filter(c => c && c.id && c.name);
   if (s.viewed && typeof s.viewed === 'object') state.viewed = s.viewed;
 }
@@ -98,6 +138,33 @@ function pvHTML(text, heSupport) {
     return (i % 2) ? '<span class="fb">' + esc(part) + '</span>' : esc(part);
   }).join('');
 }
+/* a font with no letters for the language being previewed must never be drawn in a
+   fallback face: it shows a sample it can really set, plus a small badge in the UI font. */
+const pvLang = (text) => (hasHebrew(text) ? 'he' : 'latin');
+function pvMissing(f, text) {
+  if (!f) return null;
+  if (pvLang(text) === 'he') return f.he ? null : 'he';
+  return f.latin ? null : 'latin';
+}
+/* a symbol font maps the Latin codepoints to pictures, so "Aa" would come out as marks.
+   such a font gets no sample at all, only the badge. */
+const isPict = (f) => !!f.pict || /symbol|dingbat|wingding|webding|emoticon|ornament|icon/i.test(f.name || '');
+/* what the font itself can set for this preview */
+function pvCell(f, text) {
+  const miss = pvMissing(f, text);
+  if (!miss) return pvHTML(text, f.he);
+  return miss === 'he' ? (f.latin && !isPict(f) ? 'Aa Bb Cc 123' : '') : (f.he && !isPict(f) ? 'אבגדהוזחט' : '');
+}
+/* the badge sits beside the sample, in the interface font, never inside the font face */
+function pvTag(f, text) {
+  const miss = pvMissing(f, text);
+  if (!miss) return '';
+  return '<span class="pv-tag">' + (miss === 'he' ? 'לא תומך בעברית' : 'לא תומך באנגלית') + '</span>';
+}
+function pvLine(f, text) {
+  const miss = pvMissing(f, text);
+  return '<span class="pv' + (miss ? ' miss' : '') + '" data-ps="' + esc(f.active) + '">' + pvCell(f, text) + '</span>' + pvTag(f, text);
+}
 const isFav = (k) => state.ratings[k] === 1;
 const inCompare = (k) => state.compare.indexOf(k) !== -1;
 /* a font can sit in more than one category: the manual choice is a list.
@@ -109,13 +176,13 @@ function guessCat(f) {
   return null;
 }
 function autoCats(f) {
-  const out = f.category ? [f.category] : ['unknown'];
+  const out = f.category ? [MERGED_CATS[f.category] || f.category] : ['unknown'];
   const g = guessCat(f);
   if (g && out.indexOf(g) === -1) out.push(g);
   return out;
 }
 function catsOf(f) {
-  const o = state.overrides[f.key];
+  const o = cleanCats(state.overrides[f.key]);
   if (Array.isArray(o)) return o.length ? o : autoCats(f);
   if (typeof o === 'string' && o) return [o];
   return autoCats(f);
@@ -150,7 +217,11 @@ function toast(msg) {
 let popEl = null, popAnchor = null;
 function closePop() {
   if (popEl) { popEl.remove(); popEl = null; popAnchor = null; }
+  document.body.classList.remove('pop-open');
 }
+/* while a menu is open the bar stops being a window-drag area, so a click anywhere on it
+   reaches the page and closes the menu instead of being swallowed by the system */
+function markPopOpen() { document.body.classList.add('pop-open'); }
 function openPop(anchor, build) {
   closePop();
   const el = document.createElement('div');
@@ -165,21 +236,29 @@ function openPop(anchor, build) {
   if (r.left + r.width / 2 > window.innerWidth / 2) left = Math.min(left, r.right - w);
   else left = Math.max(left, r.left);
   left = Math.max(10, Math.min(left, window.innerWidth - w - 10));
-  /* a popover opened from the filter bar drops below the whole bar, so it never sits
-     on top of the preview-text field or the size control while it stays open */
-  const bar = anchor.closest('.panel');
+  /* the menu hangs from its own button. it may overlap the preview row and the list:
+     a press anywhere outside closes it, so nothing is trapped underneath. */
   let top = r.bottom + 6;
-  if (bar) top = Math.max(top, bar.getBoundingClientRect().bottom + 6);
   if (top + h > window.innerHeight - 12) top = Math.max(12, r.top - h - 6);
+  /* never hang a menu off the screen, whatever the anchor did */
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
   el.style.left = left + 'px';
   el.style.top = top + 'px';
   popEl = el;
   popAnchor = anchor;
+  markPopOpen();
   return el;
 }
-document.addEventListener('mousedown', (e) => {
-  if (popEl && !popEl.contains(e.target) && !(popAnchor && popAnchor.contains(e.target))) closePop();
-});
+/* any press outside the menu closes it, whatever element it lands on and whatever that
+   element does with its own handlers, so the close runs in the capture phase */
+function outsidePop(e) {
+  if (!popEl) return;
+  const t = e.target;
+  if (popEl.contains(t)) return;
+  if (popAnchor && popAnchor.contains(t)) return;
+  closePop();
+}
+['pointerdown', 'mousedown', 'click'].forEach(ev => window.addEventListener(ev, outsidePop, true));
 window.addEventListener('resize', closePop);
 
 /* ---------- counts ---------- */
@@ -191,8 +270,9 @@ function foundryList() {
 }
 function tagList() {
   const m = new Map();
+  for (const t of state.tagNames) if (!m.has(t)) m.set(t, 0);
   for (const k in state.tagsByFamily) (state.tagsByFamily[k] || []).forEach(t => m.set(t, (m.get(t) || 0) + 1));
-  return Array.from(m.entries()).sort((a, b) => b[1] - a[1]);
+  return Array.from(m.entries()).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'he'));
 }
 
 /* ---------- faces ---------- */
@@ -241,6 +321,202 @@ function getFace(ps) {
 }
 
 /* ---------- filtering ---------- */
+/* ---------- Hebrew search ----------
+   A font's name is Latin, but people type it in Hebrew. Each name is reduced to a
+   consonant skeleton through ambiguity classes, so אסיסטנט and Assistant land on the
+   same string, and a font's own Hebrew name from its name table is matched directly. */
+const HE_CLASS = {
+  'א': '', 'ה': '', 'ע': '', 'י': '', 'ו': 'V',
+  'ב': 'B', 'ג': 'G', 'ד': 'D', 'ז': 'Z', 'ח': 'X', 'ט': 'T', 'כ': 'K', 'ך': 'K',
+  'ל': 'L', 'מ': 'M', 'ם': 'M', 'נ': 'N', 'ן': 'N', 'ס': 'S', 'פ': 'P', 'ף': 'P',
+  'צ': 'C', 'ץ': 'C', 'ק': 'K', 'ר': 'R', 'ש': 'S', 'ת': 'T'
+};
+const LAT_DIGRAPHS = [['sh', 'S'], ['ch', 'X'], ['tz', 'C'], ['ts', 'C'], ['th', 'T'],
+  ['ph', 'P'], ['kh', 'K'], ['zh', 'Z'], ['ck', 'K'], ['qu', 'K'], ['sch', 'S']];
+const LAT_CLASS = {
+  'b': 'B', 'd': 'D', 'f': 'P', 'g': 'G', 'j': 'Z', 'k': 'K', 'l': 'L', 'm': 'M',
+  'n': 'N', 'p': 'P', 'q': 'K', 'r': 'R', 's': 'S', 't': 'T', 'v': 'V', 'w': 'V',
+  'x': 'X', 'z': 'Z', 'c': 'K'
+};
+const collapse = (s) => s.replace(/(.)\1+/g, '$1');
+function heSkeleton(str) {
+  let out = '';
+  for (const ch of String(str)) {
+    if (HE_CLASS[ch] !== undefined) out += HE_CLASS[ch];
+    else if (LAT_CLASS[ch]) out += LAT_CLASS[ch];
+    else if (/[a-z]/.test(ch)) out += '';
+  }
+  return collapse(out);
+}
+function latSkeleton(str) {
+  const t = String(str).toLowerCase();
+  let out = '';
+  for (let i = 0; i < t.length;) {
+    const two = t.slice(i, i + 2), three = t.slice(i, i + 3);
+    const d3 = LAT_DIGRAPHS.find(([g]) => g.length === 3 && three === g);
+    const d2 = LAT_DIGRAPHS.find(([g]) => g.length === 2 && two === g);
+    if (d3) { out += d3[1]; i += 3; continue; }
+    if (d2) { out += d2[1]; i += 2; continue; }
+    const ch = t[i];
+    if (ch === 'c') { out += /[eiy]/.test(t[i + 1] || '') ? 'S' : 'K'; i++; continue; }
+    out += LAT_CLASS[ch] || '';
+    i++;
+  }
+  return collapse(out);
+}
+/* a vav can be a consonant or a vowel carrier, so both readings are tried */
+const skelVariants = (sk) => Array.from(new Set([sk, sk.replace(/V/g, '')])).filter(x => x.length > 1);
+const tidy = (str) => String(str).toLowerCase().replace(/[\s\-_.,'’]/g, '');
+function heKeys(f) {
+  if (f._heKeys) return f._heKeys;
+  const heNames = [];
+  const latinNames = [f.name].concat(f.faces.map(x => x.full || ''));
+  for (const face of f.faces) {
+    for (const t of (face.localized || [])) {
+      if (/[\u0590-\u05FF]/.test(t)) heNames.push(t);
+    }
+  }
+  /* every word of every name, reduced to its consonant skeleton: matching word against
+     word is what keeps נוטו on the Noto families and בננה off the list entirely */
+  const words = new Set();
+  const first = new Set();
+  const joined = new Set();
+  const collect = (name, fn) => {
+    const parts = String(name).split(/[\s\-_.,'’]+/).filter(Boolean);
+    let all = '';
+    parts.forEach((w, i) => {
+      const base = fn(w) || '';
+      [base, base.replace(/V/g, '')].filter(Boolean).forEach(k => {
+        words.add(k);
+        if (i === 0) first.add(k);
+      });
+      all += base;
+    });
+    if (all) { joined.add(all); joined.add(all.replace(/V/g, '')); }
+  };
+  heNames.forEach(n => collect(n, heSkeleton));
+  latinNames.filter(Boolean).forEach(n => collect(n, latSkeleton));
+  f._heKeys = {
+    he: heNames.map(tidy),
+    latin: latinNames.filter(Boolean).map(tidy),
+    words: Array.from(words),
+    first: Array.from(first),
+    joined: Array.from(joined).filter(x => x.length > 1)
+  };
+  return f._heKeys;
+}
+const isHebrewQuery = (q) => /[\u0590-\u05FF]/.test(q);
+/* Hebrew names that English spells by sound and not by letter: דוד is David, not Dud */
+const HE_ALIASES = {
+  'דוד': ['david'], 'משה': ['moses'], 'אברהם': ['abraham'], 'שלמה': ['solomon'],
+  'יוסף': ['joseph'], 'יצחק': ['isaac'], 'יעקב': ['jacob'], 'שמואל': ['samuel'],
+  'דניאל': ['daniel'], 'אליהו': ['elijah'], 'אלישע': ['elisha'], 'ישעיהו': ['isaiah'],
+  'ירמיהו': ['jeremiah'], 'יחזקאל': ['ezekiel'], 'הושע': ['hosea'], 'יונה': ['jonah'],
+  'נחום': ['nahum'], 'חבקוק': ['habakkuk'], 'צפניה': ['zephaniah'], 'חגי': ['haggai'],
+  'זכריה': ['zechariah'], 'מלאכי': ['malachi'], 'איוב': ['job'], 'רות': ['ruth'],
+  'אסתר': ['esther'], 'עזרא': ['ezra'], 'נחמיה': ['nehemiah'], 'יהושע': ['joshua'],
+  'בראשית': ['genesis'], 'שמות': ['exodus'], 'ויקרא': ['leviticus'], 'במדבר': ['numbers'],
+  'דברים': ['deuteronomy'], 'תהלים': ['psalms'], 'משלי': ['proverbs'], 'קהלת': ['ecclesiastes'],
+  'איכה': ['lamentations'], 'שיר השירים': ['song of songs'], 'דברי הימים': ['chronicles'],
+  'ישעיה': ['isaiah'], 'ירמיה': ['jeremiah'], 'מכבי': ['maccabee'], 'חשמונאים': ['hasmonean']
+};
+/* a query word that is one of those names also counts as its English spellings */
+function aliasQueries(q) {
+  const parts = String(q).split(/\s+/).filter(Boolean);
+  let variants = [parts];
+  parts.forEach((w, i) => {
+    const al = HE_ALIASES[normName(w)];
+    if (!al) return;
+    const next = [];
+    variants.forEach(v => al.forEach(a => { const c = v.slice(); c[i] = a; next.push(c); }));
+    variants = variants.concat(next).slice(0, 8);
+  });
+  return variants.map(v => v.join(' '));
+}
+const skelAny = (str, fn) => Array.from(new Set([fn(str), fn(str).replace(/V/g, '')])).filter(Boolean);
+function heScore(f, q) {
+  const k = heKeys(f);
+  const qn = tidy(q);
+  if (!qn) return 0;
+  const alts = aliasQueries(q).filter(x => x !== q);
+  if (alts.length) {
+    const best = Math.max(0, ...alts.map(a => {
+      const an = tidy(a);
+      if (!an) return 0;
+      if (k.latin.some(l => l === an)) return 5;
+      if (k.latin.some(l => l.indexOf(an) !== -1)) return 4;
+      return 0;
+    }));
+    if (best) return best;
+  }
+  if (k.he.indexOf(qn) !== -1 || k.latin.indexOf(qn) !== -1) return 5;
+  if (k.he.some(h => h.indexOf(qn) !== -1) || k.latin.some(l => l.indexOf(qn) !== -1)) return 4;
+  const parts = String(q).split(/\s+/).map(x => x.trim()).filter(Boolean);
+  if (!parts.length) return 0;
+  /* the query may be split where the name is not (דז׳ה וו against DejaVu) */
+  const whole = skelAny(parts.join(''), heSkeleton);
+  if (whole.some(v => k.joined.indexOf(v) !== -1)) return 3;
+  if (whole.some(v => v.length >= 3 && k.joined.some(j => j.indexOf(v) === 0))) return 3;
+  let loose = 0;
+  let firstWord = false;
+  for (let i = 0; i < parts.length; i++) {
+    const vars = skelAny(parts[i], heSkeleton);
+    if (!vars.length) return 0;
+    if (vars.some(v => k.words.indexOf(v) !== -1)) {
+      if (i === 0 && vars.some(v => k.first.indexOf(v) !== -1)) firstWord = true;
+      continue;
+    }
+    if (vars.some(v => v.length >= 3 && k.words.some(w => w.indexOf(v) === 0))) { loose++; continue; }
+    return 0;
+  }
+  if (loose) return 1;
+  if (firstWord) return 3;
+  return 2;
+}
+/* the same idea for one name on its own: foundry names, list searches */
+const normName = (s) => String(s).toLowerCase().replace(/[\s\-_.,'’\"]/g, '');
+const skelOf = (w) => (/[\u0590-\u05FF]/.test(w) ? heSkeleton(w) : latSkeleton(w));
+function phoneticScore(name, q) {
+  const parts = String(q).split(/\s+/).filter(Boolean);
+  if (!parts.length) return 0;
+  const words = new Set(), first = new Set();
+  let all = '';
+  String(name).split(/[\s\-_.,'’]+/).filter(Boolean).forEach((w, i) => {
+    const base = skelOf(w) || '';
+    [base, base.replace(/V/g, '')].filter(Boolean).forEach(k => { words.add(k); if (i === 0) first.add(k); });
+    all += base;
+  });
+  const joined = [all, all.replace(/V/g, '')].filter(x => x.length > 1);
+  const whole = skelAny(parts.join(''), heSkeleton);
+  if (whole.some(v => joined.indexOf(v) !== -1)) return 3;
+  if (whole.some(v => v.length >= 3 && joined.some(j => j.indexOf(v) === 0))) return 3;
+  let loose = 0, firstWord = false;
+  for (let i = 0; i < parts.length; i++) {
+    const vars = skelAny(parts[i], skelOf);
+    if (!vars.length) return 0;
+    if (vars.some(v => words.has(v))) {
+      if (i === 0 && vars.some(v => first.has(v))) firstWord = true;
+      continue;
+    }
+    if (vars.some(v => v.length >= 3 && Array.from(words).some(w => w.indexOf(v) === 0))) { loose++; continue; }
+    return 0;
+  }
+  if (loose) return 1;
+  return firstWord ? 3 : 2;
+}
+function nameScore(name, q) {
+  const n = normName(name), qn = normName(q);
+  if (!n || !qn) return 0;
+  if (n === qn) return 5;
+  if (n.indexOf(qn) !== -1) return 4;
+  if (!isHebrewQuery(q)) return 0;
+  const alts = aliasQueries(q).filter(x => x !== q);
+  for (const a of alts) {
+    const an = normName(a);
+    if (an && n.indexOf(an) !== -1) return 4;
+  }
+  return phoneticScore(name, q);
+}
 function matches(f) {
   const q = state.query.trim().toLowerCase();
   if (q) {
@@ -252,16 +528,20 @@ function matches(f) {
             (face.style || '').toLowerCase().indexOf(q) !== -1) { hit = true; break; }
       }
     }
+    if (!hit && isHebrewQuery(q)) hit = heScore(f, state.query) > 0;
     if (!hit) return false;
   }
   if (state.hideDisliked && state.ratings[f.key] === -1) return false;
   const facets = [];
-  if (state.cats.length) { const fc = catsOf(f); facets.push(state.cats.some(c => fc.indexOf(c) !== -1)); }
-  if (state.langs.length) facets.push(state.langs.some(l => f.scripts.indexOf(l) !== -1));
-  if (state.foundries.length) facets.push(state.foundries.indexOf(foundryOf(f)) !== -1);
-  if (state.tags.length) { const t = tagsOf(f); facets.push(state.tags.some(x => x === ADOBE_TAG ? f.source === 'adobe' : t.indexOf(x) !== -1)); }
-  if (state.colls.length) { const c = collsOf(f).map(x => x.id); facets.push(state.colls.some(x => c.indexOf(x) !== -1)); }
-  for (const c of CONTAINS) if (state.contains[c.id] && !f[c.id]) return false;
+  /* the וגם/או switch applies inside one filter as well as between filters: two categories
+     chosen in או give either one, in וגם only a family that sits in both */
+  const pick = (hits) => state.anyMode ? hits.some(Boolean) : hits.every(Boolean);
+  if (state.cats.length) { const fc = catsOf(f); facets.push(pick(state.cats.map(c => fc.indexOf(c) !== -1))); }
+  if (state.langs.length) facets.push(pick(state.langs.map(l => f.scripts.indexOf(l) !== -1)));
+  if (state.foundries.length) facets.push(pick(state.foundries.map(x => foundryOf(f) === x)));
+  if (state.tags.length) { const t = tagsOf(f); facets.push(pick(state.tags.map(x => x === ADOBE_TAG ? f.source === 'adobe' : t.indexOf(x) !== -1))); }
+  if (state.colls.length) { const c = collsOf(f).map(x => x.id); facets.push(pick(state.colls.map(x => c.indexOf(x) !== -1))); }
+  for (const c of CONTAINS) if (state.contains[c.id] && !hasFeature(f, c.id)) return false;
   if (state.favView) facets.push(isFav(f.key));
   if (state.viewedView) facets.push(!!state.viewed[f.key]);
   if (!facets.length) return true;
@@ -276,7 +556,13 @@ function currentList() {
   }
   else {
     const k = state.dir === 'asc' ? 1 : -1;
-    out.sort((a, b) => k * a.name.localeCompare(b.name, 'he', { numeric: true, sensitivity: 'base' }));
+    const q = state.query.trim();
+    if (q && isHebrewQuery(q)) {
+      out.sort((a, b) => (heScore(b, q) - heScore(a, q)) ||
+        k * a.name.localeCompare(b.name, 'he', { numeric: true, sensitivity: 'base' }));
+    } else {
+      out.sort((a, b) => k * a.name.localeCompare(b.name, 'he', { numeric: true, sensitivity: 'base' }));
+    }
   }
   return out;
 }
@@ -309,7 +595,7 @@ function renderNewCards() {
     return '<article class="ncard" data-key="' + esc(k) + '">' +
       '<div class="ncard-top"><b><bdi>' + esc(f.name) + '</bdi></b>' +
         '<button class="ncard-x" data-nact="skip" title="התעלם">×</button></div>' +
-      '<div class="ncard-pv"><span class="pv" data-ps="' + esc(f.active) + '">' + pvHTML(newSample(), f.he) + '</span></div>' +
+      '<div class="ncard-pv">' + pvLine(f, newSample()) + '</div>' +
       (!state.overrides[k] && guessCat(f) ? '<div class="ncard-note">ניחוש: ' + catLabel(guessCat(f)) + ' · אפשר לשנות בלחיצה על הקטגוריה</div>' : '') +
       '<div class="ncard-bot">' + catChipHTML(f) +
         '<button class="btn sm primary" data-nact="ok">אישור</button></div>' +
@@ -381,16 +667,18 @@ function metaHTML(f) {
     badgeSlot('s-en', f.latin, 'תומך בלטינית', 'en') +
     badgeSlot('s-more', extra.length > 0, extra.map(s => SCRIPT_LABEL[s] || s).join(', '), '+') +
     '<span class="bgrp glgrp">' +
-      glyphSlot(fc, '\u05B3', 'ניקוד', f.niqqud) +
-      glyphSlot(fc, '\u0591', 'טעמי מקרא', f.taamim) +
+      /* a bare mark is a speck at badge size, so the badge carries a letter wearing it */
+      glyphSlot(fc, 'אָ', 'ניקוד', hasFeature(f, 'niqqud')) +
+      glyphSlot(fc, 'ב֑', 'טעמי מקרא', hasFeature(f, 'taamim')) +
       glyphSlot(fc, '&', 'סימנים ופיסוק', f.symbols) +
     '</span>' +
     foundryChip(f) +
   '</span>');
   return out.join('');
 }
-/* families whose weight list is open: kept outside the row so a re-render does not close it */
-const openStyles = new Set();
+/* families whose weight list is open: kept outside the row so a re-render does not close it.
+   the value is how it opened: 'open' stays on the row's line when everything fits, 'expanded' wraps */
+const openStyles = new Map();
 function stylesHTML(f) {
   if (openStyles.has(f.key)) {
     return f.faces.map(face => '<button class="sty' + (face.ps === f.active ? ' on' : '') + '" data-act="style" data-ps="' + esc(face.ps) + '">' + esc(face.style || 'Regular') + '</button>').join('') +
@@ -409,7 +697,7 @@ function rowHTML(f) {
       (state.bulk ? '<button class="cb" data-act="sel" aria-label="בחירה">' + (sel ? CHECK : '') + '</button>' : '') +
       '<h3 class="fam" data-act="open" title="' + esc(f.faces.map(x => (x.full || f.name) + ' · ' + x.ps).join('\n')) + '"><bdi>' + esc(f.name) + '</bdi></h3>' +
       catChipHTML(f) +
-      '<div class="styles' + (openStyles.has(f.key) ? ' expanded' : '') + '">' + stylesHTML(f) + '</div>' +
+      '<div class="styles' + (openStyles.has(f.key) ? ' ' + openStyles.get(f.key) : '') + '">' + stylesHTML(f) + '</div>' +
       '<div class="meta">' + metaHTML(f) + '</div>' +
       '<div class="acts">' +
         '<button class="act like' + (rating === 1 ? ' on' : '') + '" data-act="like" title="' + (rating === 1 ? 'אהבתי, לחיצה לביטול' : 'אהבתי') + '" aria-pressed="' + (rating === 1) + '">' +
@@ -420,7 +708,7 @@ function rowHTML(f) {
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>' +
       '</div>' +
     '</div>' +
-    '<div class="row-pv" data-act="open"><span class="pv" data-ps="' + esc(f.active) + '">' + pvHTML(pvText(), f.he) + '</span></div>' +
+    '<div class="row-pv" data-act="open">' + pvLine(f, pvText()) + '</div>' +
   '</article>';
 }
 /* a badge shows one mark out of a whole font, so the mark is drawn by its own ink box:
@@ -455,11 +743,90 @@ function inkMask(ps, fam, ch) {
   maskCache.set(key, url);
   return url;
 }
+/* a font can list niqqud in its character map and still draw the missing-glyph box for
+   them. the ink of the mark is compared with the ink of a codepoint no font maps: same
+   shape means the font has no mark, whatever the cmap says. */
+function inkSig(id, ch) {
+  try {
+    const R = 64, pad = 2;
+    const mc = document.createElement('canvas').getContext('2d');
+    mc.font = R + 'px "' + id + '"';
+    const m = mc.measureText(ch);
+    const left = m.actualBoundingBoxLeft || 0, right = m.actualBoundingBoxRight || 0;
+    const asc = m.actualBoundingBoxAscent || 0, desc = m.actualBoundingBoxDescent || 0;
+    const w = Math.ceil(left + right), h = Math.ceil(asc + desc);
+    if (!(w > 0 && h > 0)) return '';
+    const cv = document.createElement('canvas');
+    cv.width = w + pad * 2;
+    cv.height = h + pad * 2;
+    const g = cv.getContext('2d');
+    g.font = R + 'px "' + id + '"';
+    g.textBaseline = 'alphabetic';
+    g.textAlign = 'left';
+    g.fillStyle = '#fff';
+    g.fillText(ch, pad + left, pad + asc);
+    const d = g.getImageData(0, 0, cv.width, cv.height).data;
+    let ink = 0, hash = 0;
+    for (let i = 3; i < d.length; i += 4) { if (d[i]) { ink++; hash = (hash * 31 + d[i]) & 0x7fffffff; } }
+    return cv.width + 'x' + cv.height + ':' + ink + ':' + hash;
+  } catch (e) { return ''; }
+}
+const MISSING_CP = '\uE000';
+const markCache = new Map();
+async function realMark(f, which) {
+  const face = faceOf(f);
+  if (!face) return true;
+  const key = face.ps + '|' + which;
+  if (markCache.has(key)) return markCache.get(key);
+  let ok = true;
+  try {
+    if (window.gopniya && window.gopniya.marks) {
+      let res = markCache.get(face.ps);
+      if (!res || typeof res !== 'object' || res.error) {
+        res = await window.gopniya.marks(face.file, face.ps);
+        if (!res || res.error) res = { niqqud: true, taamim: true };
+        markCache.set(face.ps, res);
+      }
+      ok = which === 'niqqud' ? !!res.niqqud : !!res.taamim;
+    }
+  } catch (e) { ok = true; }
+  markCache.set(key, ok);
+  return ok;
+}
+/* only the families that claim the feature are checked, so the pass is short */
+let marksRunning = false;
+async function verifyMarks() {
+  if (marksRunning) return;
+  marksRunning = true;
+  const todo = state.families.filter(f => (f.niqqud || f.taamim) && f.niqqudReal === undefined);
+  let changed = false;
+  for (const f of todo) {
+    const nq = f.niqqud ? await realMark(f, 'niqqud') : false;
+    const tm = f.taamim ? await realMark(f, 'taamim') : false;
+    f.niqqudReal = nq;
+    f.taamimReal = tm;
+    if ((f.niqqud && !nq) || (f.taamim && !tm)) changed = true;
+  }
+  marksRunning = false;
+  if (changed) { renderList(); }
+}
+function hasFeature(f, id) {
+  if (id === 'niqqud') return !!f.niqqud && f.niqqudReal !== false;
+  if (id === 'taamim') return !!f.taamim && f.taamimReal !== false;
+  return !!f[id];
+}
 function fitGlyph(el, ps, fam) {
   const ch = (el.textContent || '').trim();
   if (!ch) return;
   const url = inkMask(ps, fam, ch);
-  if (!url) return;
+  if (!url) {
+    /* the font has no ink for this mark: the slot stays, the box goes, so the row shows
+       nothing there instead of an empty frame or a tofu box */
+    el.classList.add('noink');
+    const badge = el.closest('.badge');
+    if (badge) badge.classList.add('gl-empty');
+    return;
+  }
   el.style.setProperty('--m', 'url("' + url + '")');
   el.classList.add('mfit');
 }
@@ -518,6 +885,42 @@ function renderCount() {
     renderList();
   };
 }
+/* ---------- view reset: sorting, filtering, sample and size only ----------
+   tags, collections, favourites, ratings, categories and the theme are the user's work,
+   not view state, so a reset never touches them. */
+const VIEW_DEFAULTS = { preview: PANGS.he, size: 32 };
+function viewDirty() {
+  if (state.query.trim()) return true;
+  if (state.cats.length || state.langs.length || state.foundries.length || state.tags.length || state.colls.length) return true;
+  if (CONTAINS.some(c => state.contains[c.id])) return true;
+  if (state.anyMode || state.rateSort || state.hideDisliked || state.favView || state.viewedView) return true;
+  if (state.dir !== 'asc') return true;
+  if (state.preview !== VIEW_DEFAULTS.preview) return true;
+  if (Number(state.size) !== VIEW_DEFAULTS.size) return true;
+  return false;
+}
+function syncResetBtn() {
+  const b = $('#resetView');
+  if (b) b.hidden = !viewDirty();
+}
+function resetView() {
+  state.query = '';
+  state.cats = []; state.langs = []; state.foundries = []; state.tags = []; state.colls = [];
+  CONTAINS.forEach(c => { state.contains[c.id] = false; });
+  state.anyMode = false;
+  state.rateSort = false; state.hideDisliked = false;
+  state.favView = false; state.viewedView = false;
+  state.dir = 'asc';
+  state.preview = VIEW_DEFAULTS.preview;
+  state.size = VIEW_DEFAULTS.size;
+  const q = $('#q'); if (q) q.value = '';
+  const pv = $('#previewText'); if (pv) pv.value = state.preview;
+  applySize();
+  refreshPreview();
+  renderList();
+  scheduleSave();
+  syncResetBtn();
+}
 function renderPills() {
   const set = (id, on, n) => {
     const el = $(id);
@@ -545,8 +948,9 @@ function renderPills() {
   mode.classList.toggle('dim', facetsOn < 2);
   mode.title = facetsOn < 2 ? 'שילוב סינונים: נדלק כשיש שני סינונים ומעלה' : 'איך משולבים הסינונים';
   mode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('data-mode') === (state.anyMode ? 'or' : 'and')));
-  $('#sortBtn').textContent = state.dir === 'asc' ? 'א–ת' : 'ת–א';
+  $('#sortBtn').textContent = state.dir === 'asc' ? 'A–Z' : 'Z–A';
   $('#sortBtn').style.opacity = state.viewedView ? '.45' : '1';
+  syncResetBtn();
   $('#bulkToggle').classList.toggle('on', state.bulk);
   $('#stat').textContent = state.families.length ? state.families.length + ' משפחות · ' + state.families.reduce((n, f) => n + f.faces.length, 0) + ' סגנונות' : '';
   renderTray();
@@ -612,13 +1016,54 @@ function foundryPop(anchor, key) {
   openPop(anchor, el => {
     el.innerHTML = '<div class="pop-h">חברת גופנים</div>' +
       '<input class="pop-input" id="fndInput" placeholder="שם החברה" value="' + esc(cur) + '" spellcheck="false">' +
+      '<div class="pop-sug" id="fndSug" hidden></div>' +
       '<div class="pop-hint">השם נשמר לגופן הזה בלבד, ומשמש גם לסינון לפי חברה.</div>' +
       '<button class="pop-item" id="fndAuto"><span class="box"></span>חזרה לזיהוי האוטומטי' +
       (f.foundry ? ' (' + esc(f.foundry) + ')' : '') + '</button>';
     const inp = el.querySelector('#fndInput');
     setTimeout(() => { inp.focus(); inp.select(); }, 0);
-    const save = () => {
+    /* every foundry name already in use, so a second spelling cannot be born */
+    const knownFoundries = () => {
+      const set = new Set();
+      foundryList().forEach(([name]) => set.add(name));
+      Object.keys(state.foundryByFamily || {}).forEach(k => { const v = state.foundryByFamily[k]; if (v) set.add(v); });
+      return Array.from(set).filter(Boolean);
+    };
+    const snap = (v) => {
+      const n = normName(v);
+      if (!n) return v;
+      const exact = knownFoundries().find(x => normName(x) === n);
+      if (exact) return exact;
+      if (!isHebrewQuery(v)) return v;
+      const best = knownFoundries()
+        .map(x => ({ x, s: nameScore(x, v) }))
+        .filter(o => o.s >= 2)
+        .sort((a, b) => b.s - a.s || a.x.localeCompare(b.x, 'he'))[0];
+      return best ? best.x : v;
+    };
+    const drawSug = () => {
+      const box = el.querySelector('#fndSug');
+      if (!box) return;
       const v = inp.value.trim();
+      if (!v) { box.hidden = true; box.innerHTML = ''; return; }
+      const hits = knownFoundries()
+        .filter(x => x !== v)
+        .map(x => ({ x, s: nameScore(x, v) }))
+        .filter(o => o.s > 0)
+        .sort((a, b) => b.s - a.s || a.x.localeCompare(b.x, 'he'))
+        .slice(0, 5);
+      if (!hits.length) { box.hidden = true; box.innerHTML = ''; return; }
+      box.hidden = false;
+      box.innerHTML = '<div class="pop-sug-h">קיים כבר</div>' + hits.map(o =>
+        '<button class="pop-sug-i" data-sug="' + esc(o.x) + '">' + esc(o.x) + '</button>').join('');
+      box.querySelectorAll('[data-sug]').forEach(btn => {
+        btn.addEventListener('mousedown', ev => ev.preventDefault());
+        btn.addEventListener('click', () => { inp.value = btn.getAttribute('data-sug'); save(); });
+      });
+    };
+    inp.addEventListener('input', drawSug);
+    const save = () => {
+      const v = snap(inp.value.trim());
       if (!state.foundryByFamily) state.foundryByFamily = {};
       if (!v || v === (f.foundry || '')) delete state.foundryByFamily[key];
       else state.foundryByFamily[key] = v;
@@ -645,70 +1090,104 @@ function editPop(anchor, keys) {
   const multi = keys.length > 1;
   const f = state.byKey.get(keys[0]);
   /* recomputed on every draw, so a click shows up in the checkboxes right away */
-  const curCatsNow = () => (multi ? [] : catsOf(f));
-  const curTags = multi ? [] : tagsOf(f);
-  const curColls = multi ? [] : collsOf(f).map(c => c.id);
+  /* a group popover ticks a category only when every selected font has it, and a click on
+     the group sets or clears it for all of them, so the tick always matches what a click does */
+  const groupHas = (id) => keys.every(k => {
+    const kf = state.byKey.get(k);
+    return kf && catsOf(kf).indexOf(id) !== -1;
+  });
+  /* the family is looked up again on every draw: a rescan or a re-render swaps the
+     objects in state.byKey, and a captured one would then describe an older font */
+  const liveFam = () => state.byKey.get(keys[0]) || f;
+  const curCatsNow = () => {
+    if (!multi) return catsOf(liveFam());
+    const first = state.byKey.get(keys[0]);
+    if (!first) return [];
+    return catsOf(first).filter(groupHas);
+  };
+  /* a tag or a collection ticks for a group only when every selected font has it, and a
+     click sets or clears it for all of them, exactly like the categories above */
+  const groupHasTag = (t) => keys.every(k => (state.tagsByFamily[k] || []).indexOf(t) !== -1);
+  const curTagsNow = () => {
+    if (!multi) return tagsOf(liveFam());
+    const first = state.byKey.get(keys[0]);
+    return first ? tagsOf(first).filter(groupHasTag) : [];
+  };
+  const curCollsNow = () => {
+    if (!multi) return collsOf(liveFam()).map(c => c.id);
+    return state.collections.filter(c => keys.every(k => c.keys.indexOf(k) !== -1)).map(c => c.id);
+  };
   openPop(anchor, el => {
     const draw = () => {
       const curCats = curCatsNow();
+      const curTags = curTagsNow();
+      const curColls = curCollsNow();
       let h = '<div class="pop-h">' + (multi ? 'קטגוריה ל-' + keys.length + ' גופנים' : 'קטגוריה') + '</div>';
       if (!multi) {
-        h += '<button class="pop-item ' + (!state.overrides[f.key] ? 'on' : '') + '" data-cat="__auto"><span class="box">' + (!state.overrides[f.key] ? CHECK : '') + '</span>אוטומטי (' + catsOf(f).map(catLabel).join(', ') + ')</button>';
+        const lf = liveFam();
+        h += '<button class="pop-item ' + (!state.overrides[lf.key] ? 'on' : '') + '" data-cat="__auto"><span class="box">' + (!state.overrides[lf.key] ? CHECK : '') + '</span>אוטומטי (' + autoCats(lf).map(catLabel).join(', ') + ')</button>';
       }
-      h += allCats().map(c => '<button class="pop-item ' + (curCats.indexOf(c.id) !== -1 ? 'on' : '') + '" data-cat="' + c.id + '">' +
+      h += allCats().filter(c => c.id !== 'unknown').map(c => '<button class="pop-item ' + (curCats.indexOf(c.id) !== -1 ? 'on' : '') + '" data-cat="' + c.id + '">' +
         '<span class="box">' + (curCats.indexOf(c.id) !== -1 ? CHECK : '') + '</span><span class="dot" style="background:' + c.color + '"></span>' + c.label +
-        (!multi && isGuess(f, c.id) ? '<span class="pop-guess">ניחוש</span>' : '') + '</button>').join('');
-      if (!multi) {
-        h += '<div class="pop-sep"></div><div class="pop-h">תגיות</div>';
-        const all = tagList().map(x => x[0]);
-        const opts = Array.from(new Set(all.concat(curTags)));
-        h += opts.length
-          ? opts.map(t => '<button class="pop-item ' + (curTags.indexOf(t) !== -1 ? 'on' : '') + '" data-tag="' + esc(t) + '"><span class="box">' + (curTags.indexOf(t) !== -1 ? CHECK : '') + '</span>' + esc(t) + '</button>').join('')
-          : '<div style="padding:4px 10px 8px;font-size:12px;color:var(--ink3)">אין תגיות עדיין</div>';
-        h += '<input class="pop-input" id="tagInput" placeholder="תגית חדשה + Enter">';
-        h += '<div class="pop-sep"></div><div class="pop-h">אוספים</div>';
-        h += state.collections.length
-          ? state.collections.map(c => '<button class="pop-item ' + (curColls.indexOf(c.id) !== -1 ? 'on' : '') + '" data-coll="' + esc(c.id) + '"><span class="box">' + (curColls.indexOf(c.id) !== -1 ? CHECK : '') + '</span><span class="dot" style="background:#b39ddb"></span>' + esc(c.name) + '<span class="n">' + c.keys.length + '</span></button>').join('')
-          : '<div style="padding:4px 10px 8px;font-size:12px;color:var(--ink3)">אין אוספים. אפשר ליצור מהכפתור "אוספים" למעלה.</div>';
-      }
+        (!multi && isGuess(liveFam(), c.id) ? '<span class="pop-guess">ניחוש</span>' : '') + '</button>').join('');
+      h += '<div class="pop-sep"></div><div class="pop-h">' + (multi ? 'תגיות ל-' + keys.length + ' גופנים' : 'תגיות') + '</div>';
+      const all = tagList().map(x => x[0]);
+      const opts = Array.from(new Set(all.concat(curTags)));
+      h += opts.length
+        ? opts.map(t => '<button class="pop-item ' + (curTags.indexOf(t) !== -1 ? 'on' : '') + '" data-tag="' + esc(t) + '"><span class="box">' + (curTags.indexOf(t) !== -1 ? CHECK : '') + '</span>' + esc(t) + '</button>').join('')
+        : '<div style="padding:4px 10px 8px;font-size:12px;color:var(--ink3)">אין תגיות עדיין</div>';
+      h += '<input class="pop-input" id="tagInput" placeholder="תגית חדשה + Enter">';
+      h += '<div class="pop-sep"></div><div class="pop-h">' + (multi ? 'אוספים ל-' + keys.length + ' גופנים' : 'אוספים') + '</div>';
+      h += state.collections.length
+        ? state.collections.map(c => '<button class="pop-item ' + (curColls.indexOf(c.id) !== -1 ? 'on' : '') + '" data-coll="' + esc(c.id) + '"><span class="box">' + (curColls.indexOf(c.id) !== -1 ? CHECK : '') + '</span><span class="dot" style="background:#b39ddb"></span>' + esc(c.name) + '<span class="n">' + c.keys.length + '</span></button>').join('')
+        : '<div style="padding:4px 10px 8px;font-size:12px;color:var(--ink3)">' + (multi ? 'אין אוספים. אפשר ליצור מהכפתור "אוספים" למעלה.' : 'אין אוספים. אפשר ליצור מהכפתור "אוספים" למעלה.') + '</div>';
+      /* a redraw keeps the menu's scroll, so a click on an item further down does not
+         throw the list back to the top with the tick out of sight */
+      const sc = el.scrollTop;
       el.innerHTML = h;
+      el.scrollTop = sc;
     };
     draw();
     el.addEventListener('click', ev => {
       const cat = ev.target.closest('[data-cat]');
       if (cat) {
         const v = cat.getAttribute('data-cat');
+        const wasOn = multi ? groupHas(v) : false;
         keys.forEach(k => {
           const kf = state.byKey.get(k);
           if (!kf) return;
           if (v === '__auto') { delete state.overrides[k]; return; }
-          const cur = catsOf(kf).slice();
+          const cur = cleanCats(catsOf(kf).slice());
           const i = cur.indexOf(v);
-          if (i === -1) cur.push(v);
-          else cur.splice(i, 1);
-          if (!cur.length) delete state.overrides[k];
-          else state.overrides[k] = cur;
+          if (multi ? wasOn : i !== -1) { if (i !== -1) cur.splice(i, 1); }
+          else cur.push(v);
+          const done = cleanCats(cur);
+          if (!done.length) delete state.overrides[k];
+          else state.overrides[k] = done;
         });
         scheduleSave();
         keys.forEach(rerender);
         renderPills(); renderCount();
         if (multi) toast('הקטגוריות עודכנו ל-' + keys.length + ' גופנים');
-        /* the row was just rebuilt, so the popover is rebuilt with it: its checkboxes
-           always show what is on screen right now */
-        const fresh = document.querySelector('.row[data-key="' + keys[0] + '"] .chip.edit') || anchor;
-        closePop();
-        editPop(fresh, keys);
+        /* the menu is redrawn where it stands, not closed and reopened: reopening moved it
+           under a fresh anchor, reset its scroll and replayed its open animation, which is
+           what made a tick look like it had not registered */
+        draw();
         return;
       }
       const tg = ev.target.closest('[data-tag]');
       if (tg) {
         const t = tg.getAttribute('data-tag');
+        const wasOn = multi ? groupHasTag(t) : false;
         keys.forEach(k => {
           const arr = state.tagsByFamily[k] || (state.tagsByFamily[k] = []);
-          toggleIn(arr, t);
+          const i = arr.indexOf(t);
+          if (multi ? wasOn : i !== -1) { if (i !== -1) arr.splice(i, 1); }
+          else if (i === -1) arr.push(t);
           if (!arr.length) delete state.tagsByFamily[k];
         });
         scheduleSave(); keys.forEach(rerender); renderPills(); renderCount(); draw();
+        if (multi) toast('התגיות עודכנו ל-' + keys.length + ' גופנים');
         return;
       }
       const cl = ev.target.closest('[data-coll]');
@@ -716,11 +1195,14 @@ function editPop(anchor, keys) {
         const id = cl.getAttribute('data-coll');
         const coll = state.collections.find(c => c.id === id);
         if (!coll) return;
+        const wasOn = multi && keys.every(k => coll.keys.indexOf(k) !== -1);
         keys.forEach(k => {
           const i = coll.keys.indexOf(k);
-          if (i === -1) coll.keys.push(k); else coll.keys.splice(i, 1);
+          if (multi ? wasOn : i !== -1) { if (i !== -1) coll.keys.splice(i, 1); }
+          else if (i === -1) coll.keys.push(k);
         });
         scheduleSave(); keys.forEach(rerender); renderPills(); renderCount(); draw();
+        if (multi) toast('האוסף עודכן ל-' + keys.length + ' גופנים');
       }
     });
     el.addEventListener('keydown', ev => {
@@ -729,11 +1211,13 @@ function editPop(anchor, keys) {
       if (!inp) return;
       const t = inp.value.trim();
       if (!t) return;
+      if (state.tagNames.indexOf(t) === -1) state.tagNames.push(t);
       keys.forEach(k => {
         const arr = state.tagsByFamily[k] || (state.tagsByFamily[k] = []);
         if (arr.indexOf(t) === -1) arr.push(t);
       });
       scheduleSave(); keys.forEach(rerender); renderPills(); renderCount(); draw();
+      if (multi) toast('התגית נוספה ל-' + keys.length + ' גופנים');
       const again = el.querySelector('#tagInput');
       if (again) again.focus();
     });
@@ -761,9 +1245,13 @@ function containsPop(anchor) {
       h += CONTAINS.map(c => '<button class="pop-item ' + (state.contains[c.id] ? 'on' : '') + '" data-cid="' + c.id + '">' +
         '<span class="box">' + (state.contains[c.id] ? CHECK : '') + '</span>' +
         '<span>' + c.label + '</span>' +
-        '<span class="n">' + state.families.filter(f => f[c.id]).length + '</span></button>').join('');
+        '<span class="n">' + state.families.filter(f => hasFeature(f, c.id)).length + '</span></button>').join('');
       h += '<div class="pop-sep"></div><div class="pop-row"><button class="btn sm" data-clear>ניקוי</button></div>';
+      /* a redraw keeps the menu's scroll, so a click on an item further down does not
+         throw the list back to the top with the tick out of sight */
+      const sc = el.scrollTop;
       el.innerHTML = h;
+      el.scrollTop = sc;
     };
     draw();
     el.addEventListener('click', ev => {
@@ -790,7 +1278,11 @@ function ratePop(anchor) {
       h += '<div class="pop-sep"></div><div class="pop-row"><span style="font-size:11px;color:var(--ink3)">אהבתי ' +
         state.families.filter(f => state.ratings[f.key] === 1).length + ' · לא אהבתי ' +
         state.families.filter(f => state.ratings[f.key] === -1).length + '</span></div>';
+      /* a redraw keeps the menu's scroll, so a click on an item further down does not
+         throw the list back to the top with the tick out of sight */
+      const sc = el.scrollTop;
       el.innerHTML = h;
+      el.scrollTop = sc;
     };
     draw();
     el.addEventListener('click', ev => {
@@ -829,7 +1321,10 @@ function facetPop(anchor, kind) {
       '<span class="n">' + (it.n || '') + '</span></button>';
     const drawList = () => {
       const all = facetItems(kind);
-      const items = q ? all.filter(it => String(it.label).toLowerCase().indexOf(q) !== -1) : all;
+      const items = q
+        ? all.filter(it => nameScore(it.label, q) > 0)
+          .sort((a, b) => (isHebrewQuery(q) ? nameScore(b.label, q) - nameScore(a.label, q) : 0))
+        : all;
       const cur = state[kind];
       const list = el.querySelector('.pop-list');
       if (!list) return;
@@ -907,8 +1402,8 @@ function renderCompare() {
     return '<div class="cmp-col">' +
       '<div class="cmp-name"><bdi>' + esc(f.name) + '</bdi><button class="x" data-rm="' + esc(k) + '" aria-label="הסרה">×</button></div>' +
       '<div class="cmp-meta">' + chips + '</div>' +
-      '<div class="cmp-sample" data-ps="' + esc(f.active) + '">' + pvHTML(pvText(), f.he) + '</div>' +
-      '<div class="cmp-line" data-ps="' + esc(f.active) + '">' + pvHTML('אבגדהוזחט · ABC abc 123', f.he) + '</div>' +
+      '<div class="cmp-sample" data-ps="' + esc(f.active) + '">' + pvCell(f, pvText()) + pvTag(f, pvText()) + '</div>' +
+      '<div class="cmp-line" data-ps="' + esc(f.active) + '">' + pvCell(f, 'אבגדהוזחט · ABC abc 123') + pvTag(f, 'אבגדהוזחט · ABC abc 123') + '</div>' +
       '</div>';
   }).join('');
   observe();
@@ -970,16 +1465,13 @@ function wire() {
     scheduleSave(); renderList();
   });
   $('#bulkToggle').addEventListener('click', toggleBulk);
+  const rv = $('#resetView');
+  if (rv) rv.addEventListener('click', resetView);
   wireGlyphScreen();
   wirePanel();
-  $('#themeToggle').addEventListener('click', () => {
-    state.theme = state.theme === 'light' ? 'dark' : 'light';
-    applyTheme();
-    renderList(); renderPills();
-    $$('.row-pv .pv', listEl).slice(0, 30).forEach(hydrate);
-    if (!$('#sidePanel').hidden) renderPanel();
-    scheduleSave();
-  });
+  $('#themeToggle').addEventListener('click', toggleTheme);
+  const gt = $('#gTheme');
+  if (gt) gt.addEventListener('click', toggleTheme);
   $('#reload').addEventListener('click', () => { if (state.loaded) refresh(); });
 
   listEl.addEventListener('click', e => {
@@ -1009,12 +1501,15 @@ function wire() {
       const f = state.byKey.get(key);
       const box = row.querySelector('.styles');
       box.style.maxHeight = 'none';
-      box.classList.add('expanded');
-      openStyles.add(key);
-      /* the weights drop to a line of their own, so the name and the badges keep their columns,
-         and the last chip closes it again: an expansion always has a way back */
+      /* the weights stay on the row's line while they fit; only when the row is too crowded
+         do they drop to a line of their own, so the name and the badges keep their columns.
+         the last chip closes it again: an expansion always has a way back */
       box.innerHTML = f.faces.map(face => '<button class="sty' + (face.ps === f.active ? ' on' : '') + '" data-act="style" data-ps="' + esc(face.ps) + '">' + esc(face.style || 'Regular') + '</button>').join('') +
         '<button class="sty less" data-act="less" title="הסתרת רשימת המשקלים">הסתר</button>';
+      box.classList.add('open');
+      const fits = box.scrollWidth <= box.clientWidth + 1;
+      if (fits) openStyles.set(key, 'open');
+      else { box.classList.remove('open'); box.classList.add('expanded'); openStyles.set(key, 'expanded'); }
       markViewed(key);
     }
     else if (name === 'less') {
@@ -1022,6 +1517,7 @@ function wire() {
       const f = state.byKey.get(key);
       openStyles.delete(key);
       box.classList.remove('expanded');
+      box.classList.remove('open');
       box.style.maxHeight = '';
       box.innerHTML = f ? stylesHTML(f) : '';
     } else if (name === 'edit') editPop(act, [key]);
@@ -1121,8 +1617,8 @@ function refreshPreview() {
   rowEls.forEach((el, key) => {
     const f = state.byKey.get(key);
     /* the preview line, not the first glyph badge that also carries .pv */
-    const pv = el.querySelector('.row-pv .pv');
-    if (f && pv) pv.innerHTML = pvHTML(pvText(), f.he);
+    const pv = el.querySelector('.row-pv');
+    if (f && pv) pv.innerHTML = pvLine(f, pvText());
     const m = el.querySelector('.meta');
     if (f && m) m.innerHTML = metaHTML(f);
     const cc = el.querySelector('.chip.edit');
@@ -1130,7 +1626,7 @@ function refreshPreview() {
   });
   $$('.cmp-sample').forEach(el => {
     const f = state.byKey.get(state.compare[0] || '');
-    el.innerHTML = pvHTML(pvText(), true);
+    el.innerHTML = pvCell(f, pvText());
   });
   if (!$('#compare').hidden) renderCompare();
 }
@@ -1140,6 +1636,7 @@ function applySize() {
   const el = $('#size');
   el.style.setProperty('--fill', ((state.size - 18) / 46 * 100) + '%');
   el.value = state.size;
+  syncResetBtn();
 }
 
 /* ---------- boot ---------- */
@@ -1167,6 +1664,8 @@ async function refresh() {
   $('#boot').hidden = true;
   detectNewFonts();
   renderList();
+  /* the badges and the "contains" filters are corrected once the real ink is checked */
+  verifyMarks();
 }
 async function boot() {
   try {
@@ -1223,12 +1722,18 @@ function updStart() {
   window.gopniya.downloadUpdate(updInfo).then((r) => { if (!r || !r.ok) updPhase('error', r || {}); });
 }
 
+/* progress arrives many times a second; rebuilding the buttons each time replaces the one
+   under the cursor, so a click on "הסתר" lands on a button that no longer exists */
+let updShown = '';
 function updPhase(phase, data) {
   if (!updInfo) return;
   const title = $('#updTitle'), text = $('#updText'), bar = $('#updBar'), fill = $('#updFill'), acts = $('#updActions');
   if (!title) return;
-  acts.innerHTML = '';
+  const rebuild = updShown !== phase;
+  updShown = phase;
+  if (rebuild) acts.innerHTML = '';
   const add = (label, primary, fn) => {
+    if (!rebuild) return;
     const b = document.createElement('button');
     b.className = 'btn sm' + (primary ? ' primary' : '');
     b.textContent = label;
@@ -1298,9 +1803,51 @@ boot();
 /* ---------- glyph screen ---------- */
 const gcache = new Map();
 const FEATURE_LABELS = {
-  liga: 'ליגטורות סטנדרטיות', dlig: 'ליגטורות משניות', calt: 'חלופות קונטקסטואליות', salt: 'חלופות סטיליסטיות'
+  liga: 'ליגטורות סטנדרטיות', dlig: 'ליגטורות משניות', calt: 'חלופות קונטקסטואליות', salt: 'חלופות סטיליסטיות',
+  swsh: 'חלופות סוואש', cswh: 'סוואש קונטקסטואלי', jalt: 'חלופות יישור', titl: 'חלופות כותרת'
 };
 for (let i = 1; i <= 20; i++) FEATURE_LABELS['ss' + (i < 10 ? '0' + i : i)] = 'סט סטיליסטי ' + i;
+function featLabel(tag) {
+  if (FEATURE_LABELS[tag]) return FEATURE_LABELS[tag];
+  if (/^cv\d\d$/.test(tag)) return 'וריאציית תו ' + Number(tag.slice(2));
+  return tag;
+}
+/* how a person switches the alternate on, and a short label for the cell */
+function featureHow(tag) {
+  if (/^ss\d\d$/.test(tag)) return 'סט סטיליסטי ' + Number(tag.slice(2)) + ' (OpenType)';
+  if (tag === 'swsh') return 'סוואש (OpenType)';
+  if (tag === 'cswh') return 'סוואש קונטקסטואלי (OpenType)';
+  if (tag === 'salt') return 'חלופה סטיליסטית (OpenType)';
+  if (tag === 'dlig') return 'ליגטורה משנית (OpenType)';
+  if (tag === 'liga') return 'ליגטורה (OpenType)';
+  if (tag === 'calt') return 'חלופה קונטקסטואלית (OpenType)';
+  if (tag === 'jalt') return 'חלופות יישור (OpenType)';
+  if (tag === 'titl') return 'חלופות כותרת (OpenType)';
+  if (/^cv\d\d$/.test(tag)) return 'וריאציית תו ' + Number(tag.slice(2)) + ' (OpenType)';
+  return 'תג פרטי בגופן: ' + tag;
+}
+/* where the alternate can actually be switched on: Word exposes stylistic sets and
+   ligatures, and nothing else, so a swash or a justification alternate cannot be
+   turned on there and the person needs a program with real OpenType control. */
+function wordHow(tag) {
+  if (/^ss\d\d$/.test(tag)) return 'אפשר להדליק את זה ב-Word מחלון הגופן, לשונית מתקדם (סטים סטיליסטיים)';
+  if (tag === 'liga' || tag === 'dlig' || tag === 'calt') return 'Word מדליק את זה לבד או דרך אפשרויות הליגטורות בחלון הגופן';
+  if (tag === 'jalt') return 'זה נכנס לפעולה כשהמלה נמתחת ליישור, ואין מתג לזה ב-Word';
+  return 'אין מתג לזה ב-Word; זה עובד בתוכנה עם שליטה ב-OpenType (אינדיזיין, אילוסטרייטור, דפדפן)';
+}
+function featureShort(tag) {
+  if (/^ss\d\d$/.test(tag)) return 'סט ' + Number(tag.slice(2));
+  if (tag === 'swsh') return 'סוואש';
+  if (tag === 'cswh') return 'סוואש';
+  if (tag === 'salt') return 'חלופה';
+  if (tag === 'dlig') return 'ליגטורה';
+  if (tag === 'liga') return 'ליגטורה';
+  if (tag === 'calt') return 'קונטקסט';
+  if (tag === 'jalt') return 'יישור';
+  if (tag === 'titl') return 'כותרת';
+  if (/^cv\d\d$/.test(tag)) return 'וריאציה ' + Number(tag.slice(2));
+  return tag;
+}
 
 function cpLabel(cp) { return 'U+' + cp.toString(16).toUpperCase().padStart(4, '0'); }
 
@@ -1366,6 +1913,9 @@ function applyGlyphPreview() {
   if (!fc) { out.textContent = ''; return; }
   const size = Number($('#gSize').value) || 56;
   out.innerHTML = '<span class="gprev-txt" style="font-size:' + size + 'px">' + pvHTML($('#gText').value || pvText(), true) + '</span>';
+  /* the slider sizes the map itself, not only the sample line: the squares grow with it */
+  const body = $('#gBody');
+  if (body) body.style.setProperty('--gcell', Math.round(30 + (size - 16) / 104 * 54) + 'px');
   const span = out.querySelector('.gprev-txt');
   getFace(fc.ps).then(id => { if (id) span.style.fontFamily = '"' + id + '"'; });
 }
@@ -1405,24 +1955,24 @@ function renderGlyphBody(data) {
   }
   const order = Object.keys(groups).sort((a, b) => a.localeCompare(b));
   const altFrame = frameFor(data.alt.map(a => data.paths[a.gid]).filter(Boolean), data.frame);
-  let altHTML;
-  if (!order.length) {
-    altHTML = '<div class="galts-empty">בגופן הזה אין חלופות וליגטורות.</div>';
-  } else {
-    altHTML = order.map(tag => {
-      const items = groups[tag].map(a => {
-        const g = data.paths[a.gid];
-        if (!g) return '';
-        const from = (a.cps || []).map(cp => String.fromCodePoint(cp)).join('');
-        return '<button class="gcell alt" data-gid="' + a.gid + '" data-cp="' + ((a.cps && a.cps[0]) || '') + '" data-tag="' + tag + '" data-from="' + esc(from) + '" title="' + esc((FEATURE_LABELS[tag] || tag) + (from ? ' · ' + from : '')) + '">' + glyphSVG(g, 'gsvg', altFrame) + '</button>';
-      }).join('');
-      return '<div class="galt-group"><div class="galt-head">' + esc(FEATURE_LABELS[tag] || tag) + ' <b>' + groups[tag].length + '</b></div><div class="ggrid alts">' + items + '</div></div>';
+  const shown = data.alt.filter(a => data.paths[a.gid]).length;
+  const blocks = order.map(tag => {
+    const live = groups[tag].filter(a => data.paths[a.gid]);
+    const items = live.map(a => {
+      const g = data.paths[a.gid];
+      const from = (a.cps || []).map(cp => String.fromCodePoint(cp)).join('');
+      const also = (a.tags || []).filter(t => t !== tag).map(featureShort);
+      const title = featLabel(tag) + (from ? ' · ' + from : '') + (also.length ? ' · גם: ' + also.join(' / ') : '');
+      return '<button class="gcell alt" data-gid="' + a.gid + '" data-cp="' + ((a.cps && a.cps[0]) || '') + '" data-tag="' + tag + '" data-from="' + esc(from) + '" title="' + esc(title) + '">' + glyphSVG(g, 'gsvg', altFrame) + '</button>';
     }).join('');
-  }
+    if (!items) return '';
+    return '<div class="galt-group"><div class="galt-head">' + esc(featLabel(tag)) + ' <b>' + live.length + '</b><span class="galt-how">' + esc(featureHow(tag)) + '</span></div><div class="ggrid alts">' + items + '</div></div>';
+  }).filter(Boolean).join('');
+  const altHTML = blocks || '<div class="galts-empty">בגופן הזה אין חלופות וליגטורות.</div>';
 
   body.innerHTML =
     '<section class="gsec"><h3>תווים <b>' + data.cmap.length + '</b></h3><div class="ggrid">' + cells + '</div></section>' +
-    '<section class="gsec"><h3>חלופות וליגטורות <b>' + data.alt.length + '</b></h3>' + altHTML + '</section>';
+    '<section class="gsec"><h3>חלופות וליגטורות <b>' + shown + '</b></h3>' + altHTML + '</section>';
 }
 function showGlyphZoom(btn) {
   const data = gcache.get(state.glyphFace);
@@ -1433,27 +1983,111 @@ function showGlyphZoom(btn) {
   const from = btn.getAttribute('data-from') || '';
   const g = data.paths[gid];
   if (!g) return;
+  const frame = frameFor([g], data.frame || null);
+  /* every alternate that can stand for this character, whichever feature carries it */
+  const alts = (data.alt || []).filter(a => a.gid !== gid && cp && (a.cps || []).indexOf(cp) !== -1);
+  const altFrame = alts.length ? frameFor(alts.map(a => data.paths[a.gid]).filter(Boolean), data.frame) : null;
+  const altHTML = alts.length
+    ? '<div class="gzoom-alts"><div class="gzoom-alts-head">חלופות לתו הזה <b>' + alts.length + '</b></div><div class="ggrid alts">' +
+      alts.map(a => {
+        const pg = data.paths[a.gid];
+        if (!pg) return '';
+        const f = (a.cps || []).map(x => String.fromCodePoint(x)).join('');
+        return '<button class="gcell alt labelled" data-altgid="' + a.gid + '" data-gid="' + a.gid + '" data-cp="' + cp + '" data-tag="' + esc(a.tag) + '" data-from="' + esc(f) + '" title="' + esc(featureHow(a.tag)) + (f ? ' · ' + esc(f) : '') + '">' + glyphSVG(pg, 'gsvg', altFrame) + '<span class="gcell-tag">' + esc((a.tags || [a.tag]).map(featureShort).join(' · ')) + '</span></button>';
+      }).join('') + '</div></div>'
+    : '';
+  /* the alternate is its own character when the font gives it a codepoint: that
+     pastes as itself. otherwise the source character goes out with the feature named. */
+  const ownCp = (data.alt.find(a => a.gid === gid) || {}).cp || 0;
+  const how = tag ? featureHow(tag) : '';
   const z = $('#gZoom');
   z.hidden = false;
   z.innerHTML = '<div class="gzoom-box">' +
     '<button class="gzoom-x" data-gz="close" aria-label="סגירה">×</button>' +
-    '<div class="gzoom-glyph">' + glyphSVG(g, 'gbig', frameFor([g], (gcache.get(state.glyphFace) || {}).frame)) + '</div>' +
-    '<div class="gzoom-info">' + (cp ? cpLabel(cp) : '') + (tag ? ' · ' + esc(FEATURE_LABELS[tag] || tag) : '') + (from ? ' · ' + esc(from) : '') + '</div>' +
+    '<div class="gzoom-glyph">' + glyphSVG(g, 'gbig', frame) + '</div>' +
+    '<div class="gzoom-info">' + (tag
+      ? (from ? 'חלופה של ' + esc(from) : 'חלופה') + (cp ? ' · ' + cpLabel(cp) : '') + (ownCp ? ' · ' + cpLabel(ownCp) : '')
+      : (cp ? cpLabel(cp) : '')) + (tag ? ' · ' + esc(featLabel(tag)) : '') + '</div>' +
+    (how ? '<div class="gzoom-how">' + esc(how) + (ownCp ? ' · לחלופה הזו יש תו משלה, ולכן היא נדבקת כמו שהיא' : ' · ' + esc(wordHow(tag))) + '</div>' : '') +
     '<div class="gzoom-acts">' +
+      (ownCp ? '<button class="btn sm primary" data-gz="copy" data-copy="' + ownCp + '" data-feat="' + esc(tag) + '">העתקת החלופה</button>' : '') +
       (from && from.length > 1
-        ? '<button class="btn sm primary" data-gz="copytext" data-text="' + esc(from) + '">העתקת הצירוף</button>'
-        : (cp ? '<button class="btn sm primary" data-gz="copy" data-copy="' + cp + '">העתקת התו</button>' : '')) +
-      (from && from.length > 1 && cp ? '<button class="btn sm" data-gz="copy" data-copy="' + cp + '">העתקת התו הראשון</button>' : '') +
-    '</div></div>';
+        ? '<button class="btn sm' + (ownCp ? '' : ' primary') + '" data-gz="copytext" data-text="' + esc(from) + '" data-feat="' + esc(tag) + '">העתקת הצירוף</button>'
+        : (cp ? '<button class="btn sm' + (ownCp ? '' : ' primary') + '" data-gz="copy" data-copy="' + cp + '" data-feat="' + esc(tag) + '">העתקת התו</button>' : '')) +
+      (from && from.length > 1 && cp ? '<button class="btn sm" data-gz="copy" data-copy="' + cp + '" data-feat="' + esc(tag) + '">העתקת התו הראשון</button>' : '') +
+    '</div>' + altHTML + '</div>';
 }
 
 /* ---------- glyph screen wiring ---------- */
-function copyText(t) {
+/* a copy carries the font, not only the letters: the clipboard gets plain text plus
+   html and rtf that name the family, so a paste into Word or Pages keeps the face. */
+function rtfEsc(t) {
+  let out = '';
+  for (const ch of String(t)) {
+    const cp = ch.codePointAt(0);
+    if (ch === '\\' || ch === '{' || ch === '}') out += '\\' + ch;
+    else if (cp < 128) out += ch;
+    else if (cp > 0xFFFF) {
+      const s = cp - 0x10000;
+      out += '\\u' + (0xD800 + (s >> 10)) + '?' + '\\u' + (0xDC00 + (s & 0x3FF)) + '?';
+    } else out += '\\u' + cp + '?';
+  }
+  return out;
+}
+/* word writes mso-ligatures into the html it produces, so a paste back into word has a
+   chance of carrying the ligature choice. the values follow the word/ooxml names.
+   there is no equivalent property for stylistic sets, so those carry the feature only. */
+function msoLig(tag) {
+  const map = { liga: 'standard', calt: 'contextual', dlig: 'discretional', hlig: 'historical' };
+  return map[tag] ? ';mso-ligatures:' + map[tag] : '';
+}
+function copyRichPayload(text, family, feature) {
+  const fam = String(family || '').replace(/["\\]/g, '');
+  const feat = feature && /^[a-z0-9]{4}$/.test(feature)
+    ? ';font-feature-settings:' + "'" + feature + "'" + ' 1' + msoLig(feature) : '';
+  const html = '<span style="font-family:' + "'" + fam + "'" + feat + '">' +
+    String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span>';
+  const rtf = '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 ' + rtfEsc(fam) + ';}}\\f0 ' + rtfEsc(text) + '}';
+  return { text: String(text), html, rtf };
+}
+/* the web clipboard takes plain text and html in one write, which is what keeps the font */
+function copyRichWrite(payload) {
+  const nav = navigator.clipboard;
+  if (!nav || !nav.write || typeof ClipboardItem === 'undefined') return Promise.resolve(false);
+  try {
+    const item = new ClipboardItem({
+      'text/plain': new Blob([payload.text], { type: 'text/plain' }),
+      'text/html': new Blob([payload.html], { type: 'text/html' })
+    });
+    return nav.write([item]).then(() => true).catch(() => false);
+  } catch (e) {
+    return Promise.resolve(false);
+  }
+}
+function copyText(t, family, feature) {
   if (!t) return;
   const done = () => toast('הועתק');
+  if (family) {
+    const payload = copyRichPayload(t, family, feature);
+    copyRichWrite(payload).then(ok => {
+      if (ok) { done(); return; }
+      if (window.gopniya && window.gopniya.copyRich) {
+        window.gopniya.copyRich(payload).then(r => {
+          if (r && r.ok) done(); else fallbackCopy(t, done);
+        }).catch(() => fallbackCopy(t, done));
+        return;
+      }
+      fallbackCopy(t, done);
+    });
+    return;
+  }
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(t).then(done).catch(() => fallbackCopy(t, done));
   } else fallbackCopy(t, done);
+}
+function glyphFamily() {
+  const f = state.glyphKey ? state.byKey.get(state.glyphKey) : null;
+  return f ? f.name : '';
 }
 function fallbackCopy(t, done) {
   const ta = document.createElement('textarea');
@@ -1497,17 +2131,19 @@ function wireGlyphScreen() {
   });
   $('#gZoom').addEventListener('click', e => {
     if (e.target === $('#gZoom')) { $('#gZoom').hidden = true; return; }
+    const altBtn = e.target.closest('[data-altgid]');
+    if (altBtn) { showGlyphZoom(altBtn); return; }
     const b = e.target.closest('[data-gz]');
     if (!b) return;
     const kind = b.getAttribute('data-gz');
     if (kind === 'close') { $('#gZoom').hidden = true; return; }
     if (kind === 'copy') {
       const cp = Number(b.getAttribute('data-copy'));
-      copyText(String.fromCodePoint(cp));
+      copyText(String.fromCodePoint(cp), glyphFamily(), b.getAttribute('data-feat') || '');
       $('#gZoom').hidden = true;
       return;
     }
-    if (kind === 'copytext') { copyText(b.getAttribute('data-text')); $('#gZoom').hidden = true; }
+    if (kind === 'copytext') { copyText(b.getAttribute('data-text'), glyphFamily(), b.getAttribute('data-feat') || ''); $('#gZoom').hidden = true; }
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;

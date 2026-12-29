@@ -1,12 +1,12 @@
 {
-  "version": "0.6.4",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.6.4.exe",
+  "version": "0.6.5",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.6.5.exe",
   "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
-  "size": 159356266,
-  "sha256": "49b6f41e8d17b841611f2df6b4f147f64d87e1b05ebc125de7f5599f66c41b29",
-  "zipSize": 176543951,
-  "zipSha256": "2d0de3d695416cc01eaf30d6eea4114605109ee9f117d98015908819f3656f8c",
+  "size": 159265124,
+  "sha256": "27342907ea8fe4837dd99d58528f10a261a6c7f97b207bf24904a96b618bbf4b",
+  "zipSize": 159947980,
+  "zipSha256": "c3aba16139ddf65eb74bf0819e51c657c85bf97240ac0eecaa0660778dd0f3b2",
   "page": "https://harhallel.github.io/fonat/",
-  "notes": "רשימת המשקלים נשארת פתוחה אחרי בחירת משקל. וגם: כפתור העדכון עובד שוב.",
+  "notes": "תגיות עובדות: סימון ולחיצה בלי שהתגית תיעלם. תגיות ואוספים גם בבחירה מרובה, וי מיידי בתפריט הקטגוריה, קטגוריות כותרות וטקסט רץ, חיפוש בעברית ומיון בכל מסנן, ומסך גליפים עם כל החלופות והסוואשים.",
   "published": "2026-12-29"
 }

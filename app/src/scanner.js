@@ -170,6 +170,8 @@ function parseFace(ff, faceOffset, faceIndex) {
   if (os2 && os2.length >= 64) {
     meta.weight = u16(os2, 4);
     meta.panose = Array.from(os2.subarray(32, 42));
+    /* panose family kind 5 is pictographic: a symbol font has no letters to set */
+    meta.pict = meta.panose[0] === 5;
     meta.sfClass = os2[30];
     if (u16(os2, 62) & 1) meta.italic = true;
   }
@@ -307,6 +309,7 @@ async function scan(opts) {
     fam.taamim = fam.faces.some((f) => f.taamim);
     fam.digits = fam.faces.some((f) => f.digits);
     fam.symbols = fam.faces.some((f) => f.symbols);
+    fam.pict = fam.faces.every((f) => f.pict);
     fam.category = def.category;
     fam.variable = fam.faces.some((f) => f.variable);
     fam.foundry = def.foundry || (fam.faces.find((f) => f.foundry) || {}).foundry || '';

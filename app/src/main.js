@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, protocol, net, ipcMain, Menu, nativeTheme, screen, shell } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, Menu, nativeTheme, screen, shell, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -363,6 +363,22 @@ function createWindow() {
   if (!isWin) Menu.setApplicationMenu(null);
 }
 
+/* one clipboard write for a copy that has to keep its font */
+ipcMain.handle('clip:write', async (e, payload) => {
+  try {
+    const data = {};
+    if (payload && typeof payload.text === 'string') data.text = payload.text;
+    if (payload && typeof payload.html === 'string') data.html = payload.html;
+    if (payload && typeof payload.rtf === 'string') data.rtf = payload.rtf;
+    if (!data.text && !data.html && !data.rtf) return { ok: false, error: 'empty' };
+    /* electron 45 made the clipboard async: an unawaited write is dropped */
+    await clipboard.write(data);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err) };
+  }
+});
+
 app.whenReady().then(() => {
   nativeTheme.themeSource = 'dark';
   Menu.setApplicationMenu(null);
@@ -428,6 +444,16 @@ app.whenReady().then(() => {
       return ok;
     } catch (err) { return false; }
   });
+  ipcMain.handle('font:marks', async (e, file, ps) => {
+    if (!allowed.has(file)) return { error: 'denied' };
+    try {
+      const { markCheck } = require('./glyphs');
+      return markCheck(file, ps);
+    } catch (err) {
+      return { error: String(err && err.message ? err.message : err) };
+    }
+  });
+
   ipcMain.handle('font:glyphs', async (e, file, ps) => {
     if (!allowed.has(file)) return { error: 'denied' };
     try {
