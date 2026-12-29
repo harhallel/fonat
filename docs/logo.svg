@@ -1,11 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0.35" y2="1">
-      <stop offset="0" stop-color="#ffd79b"/>
-      <stop offset="1" stop-color="#e9a95c"/>
-    </linearGradient>
-  </defs>
-  <rect x="0" y="0" width="64" height="64" rx="16" fill="url(#g)"/>
+  <rect x="0" y="0" width="64" height="64" rx="16" fill="#ffe000"/>
   <text x="32" y="45" text-anchor="middle" font-family="Assistant, 'Segoe UI', system-ui, sans-serif"
-        font-size="36" font-weight="700" fill="#2a1e0c">פ</text>
+        font-size="36" font-weight="700" fill="#000000">פ</text>
 </svg>
