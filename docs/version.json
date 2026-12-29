@@ -1,8 +1,12 @@
 {
-  "version": "0.5.0",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.5.0.exe",
+  "version": "0.6.0",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.6.0.exe",
   "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
-  "size": 112991234,
-  "sha256": "daca6a6700e90384bec6d8e3a9054fec49fcdb303f168edbe2432f3cdc57abad",
-  "page": "https://harhallel.github.io/fonat/"
+  "size": 159268992,
+  "sha256": "40f79bc5892df2d4fb55016f3be85bab96056ef01e893e330577c7e693ec9933",
+  "zipSize": 176455189,
+  "zipSha256": "b6a36bdfd870832fca64154f30d1f7268bebcd074ff875d7e6191bc8b14daa53",
+  "page": "https://harhallel.github.io/fonat/",
+  "notes": "עיצוב חדש: משטחים שטוחים, קווי שיער, דוגמאות גדולות, נייר בהיר וסגול עמוק. פאנל ניהול מימין שנפתח ונסגר, כל הסימונים בכל שורה, וורדמארק Karantina, והסרת למידת קטגוריה מהיציקה.",
+  "published": "2026-12-29"
 }
