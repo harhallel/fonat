@@ -1,12 +1,12 @@
 {
-  "version": "0.6.2",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.6.2.exe",
+  "version": "0.6.3",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.6.3.exe",
   "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
-  "size": 159355941,
-  "sha256": "967422e33a78ac6385ebbe2b2837a0599324f3b953ce0c86ea0b4e76dacdbd69",
-  "zipSize": 176543547,
-  "zipSha256": "1aa3236e7dacf32fc3e8288a7bc66ca64136820c1fc875f250dbe1b834451096",
+  "size": 159356141,
+  "sha256": "1c37f15bdd1024c9c90313f4dee3a1e31f51cc5fed69ff629c4474506b5382bd",
+  "zipSize": 176543779,
+  "zipSha256": "ee3b82198e9988e24417cb0d723700b738a3f9e75c0ebdb436ac981201217b07",
   "page": "https://harhallel.github.io/fonat/",
-  "notes": "פס כותרת בצבע ערכת הנושא, עמודות קבועות לתגיות ולמידע בכל שורה, פאנל ניהול צר יותר, ורשימת משקלים שנפתחת בשורה נפרדת עם כפתור הסתר.",
+  "notes": "תיקון העדכון העצמי: הכפתור עובד שוב. וגם פס הבחירה המרובה נעצר בקצה פאנל הניהול.",
   "published": "2026-12-29"
 }
