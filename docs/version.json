@@ -1,9 +1,9 @@
 {
-  "version": "0.3.2",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
+  "version": "0.4.0",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.4.0.exe",
+  "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
   "page": "https://harhallel.github.io/fonat/",
-  "size": 147485745,
-  "sha256": "a8b0522055a42c085d23cc691c8c8c6a910cf2bf2898bbc71e58568e2b4c22b2",
-  "notes": "בדיקת עדכון אוטומטית, פאנל ניהול בצד, תגי ניקוד וטעמים, מסך גליפים עם חלופות, מצב בהיר וכהה, דירוג.",
+  "size": 112969821,
+  "notes": "מתקין אמיתי לווינדוס, כפתור תפריט במקום הנכון, תגי גליף ממלאים את הריבוע, מיון וחיפוש בכל חלונית סינון, Adobe בתוך רשימת התגיות, תיקון שדה הטקסט לתצוגה.",
   "published": "2026-12-29"
 }
