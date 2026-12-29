@@ -1,12 +1,12 @@
 {
-  "version": "0.6.1",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.6.1.exe",
+  "version": "0.6.2",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.6.2.exe",
   "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
-  "size": 159270367,
-  "sha256": "1a082ef9fa915e2735a0197f2d66fe93dbf5def420f320d1a6385fcf785d3e57",
-  "zipSize": 176456724,
-  "zipSha256": "d190a7074e36b35cf941c990361f74fc233ce9cd8931efdc12f959478e40bf2c",
+  "size": 159355941,
+  "sha256": "967422e33a78ac6385ebbe2b2837a0599324f3b953ce0c86ea0b4e76dacdbd69",
+  "zipSize": 176543547,
+  "zipSha256": "1aa3236e7dacf32fc3e8288a7bc66ca64136820c1fc875f250dbe1b834451096",
   "page": "https://harhallel.github.io/fonat/",
-  "notes": "תיקון העדכון העצמי: הודעת שגיאה אמיתית, קובץ לוג, בדיקת שלמות שחזרה לפעול, טיפול בקובץ קיים ובשגיאת כתיבה, וניסיון חוזר.",
+  "notes": "פס כותרת בצבע ערכת הנושא, עמודות קבועות לתגיות ולמידע בכל שורה, פאנל ניהול צר יותר, ורשימת משקלים שנפתחת בשורה נפרדת עם כפתור הסתר.",
   "published": "2026-12-29"
 }
