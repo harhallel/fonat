@@ -36,6 +36,16 @@ h1 em{font-style:normal;color:var(--amber)}
 .btn.ghost:hover{background:rgba(255,255,255,.05);filter:none}
 .smartscreen{margin-top:16px;max-width:620px;font-size:13.5px;line-height:1.6;color:var(--ink2);background:rgba(242,192,120,.07);border:1px solid rgba(242,192,120,.22);border-radius:12px;padding:12px 14px}
 .smartscreen b{color:var(--amber2);font-weight:600}
+.alt{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13.5px}
+.altlink{color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+.altlink:hover{color:var(--ink)}
+.q{position:relative;width:18px;height:18px;border-radius:50%;border:1px solid var(--line2);color:var(--ink3);
+  font-size:11px;display:inline-grid;place-items:center;cursor:help;flex:none;outline:none}
+.q:hover,.q:focus{border-color:var(--amber-line);color:var(--amber2)}
+.qtip{display:none;position:absolute;bottom:26px;right:-40px;width:280px;z-index:20;text-align:right;
+  background:var(--pop-bg,#16161a);border:1px solid var(--line2);border-radius:12px;padding:11px 13px;
+  font-size:12.5px;line-height:1.6;color:var(--ink2);box-shadow:0 20px 50px -18px #000}
+.q:hover .qtip,.q:focus .qtip{display:block}
 .btn svg{width:18px;height:18px}
 .meta{font-size:13px;color:var(--ink3);line-height:1.6}
 .meta b{color:var(--ink2);font-weight:600}
@@ -78,8 +88,12 @@ footer{padding:34px 0 46px;border-top:1px solid var(--line);display:flex;justify
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
         התקנה לווינדוס
       </a>
-      <a class="btn ghost" href="https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip" target="_blank" rel="noopener">גרסה ניידת</a>
-      <div class="meta"><b>ווינדוס 10 או 11</b> · מתקין עם קיצור בשולחן העבודה והסרה מסודרת<br>לא נדרשת הרשאת מנהל. יש גם גרסה ניידת בקובץ אחד, בלי התקנה.</div>
+      <div class="meta"><b>ווינדוס 10 או 11</b> · מתקין עם קיצור בשולחן העבודה והסרה מסודרת<br>לא נדרשת הרשאת מנהל.</div>
+    </div>
+    <div class="alt">
+      <a class="altlink" href="https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip" target="_blank" rel="noopener">או הורד גרסה ניידת (ZIP, בלי התקנה)</a>
+      <span class="q" tabindex="0" role="button" aria-label="מה זה גרסה ניידת">?<span class="qtip">גרסה ניידת היא אותו דבר בלי התקנה: קובץ ZIP שמחלצים לכל תיקייה או כונן USB ומריצים משם.
+        היא לא מתעדכנת לבד, וצריך להוריד גרסה חדשה ידנית. טובה למי שרוצה לנסות בלי לגעת במחשב.</span></span>
     </div>
     <div class="smartscreen"><b>אזהרה שתקפוץ:</b> המתקין לא חתום בתעודה, ולכן ווינדוס תציג אזהרה של SmartScreen.
       לוחצים <b>מידע נוסף</b> ואז <b>הפעל בכל זאת</b>. זו אזהרה סטנדרטית לכל תוכנה בלי תעודת חתימה.</div>
@@ -118,6 +132,16 @@ footer{padding:34px 0 46px;border-top:1px solid var(--line);display:flex;justify
     </ol>
     <div class="note">המתקין לא חתום בתעודה, ולכן ווינדוס עשויה להציג אזהרה בפעם הראשונה. לוחצים מידע נוסף ואז הפעל בכל זאת.
       זו אזהרה סטנדרטית לכל תוכנה בלי תעודת חתימה, והיא לא מעידה על בעיה בקובץ.</div>
+  </section>
+
+  <section>
+    <h2>זכויות יוצרים</h2>
+    <div class="card" style="max-width:760px">
+      <p>הקוד של פונאט נכתב על ידי המפתח שלה. ספריות קוד פתוח שמשמשות אותה מורשות להפצה.</p>
+      <p style="margin-top:10px">פונאט לא מפיצה גופנים. היא מציגה ומנהלת גופנים שכבר מותקנים אצלך במחשב.</p>
+      <p style="margin-top:10px">גופנים שמגיעים דרך Adobe Fonts נקראים ממטמון Creative Cloud המקומי בלבד. הם לא מועתקים, לא מחולצים ולא נשלחים לשום מקום.</p>
+      <p style="margin-top:10px">כל משתמש מנהל את הגופנים שלו. שום גופן לא יוצא מהמחשב.</p>
+    </div>
   </section>
 
   <footer>
