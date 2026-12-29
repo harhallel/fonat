@@ -1,12 +1,12 @@
 {
-  "version": "0.6.3",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.6.3.exe",
+  "version": "0.6.4",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.6.4.exe",
   "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
-  "size": 159356141,
-  "sha256": "1c37f15bdd1024c9c90313f4dee3a1e31f51cc5fed69ff629c4474506b5382bd",
-  "zipSize": 176543779,
-  "zipSha256": "ee3b82198e9988e24417cb0d723700b738a3f9e75c0ebdb436ac981201217b07",
+  "size": 159356266,
+  "sha256": "49b6f41e8d17b841611f2df6b4f147f64d87e1b05ebc125de7f5599f66c41b29",
+  "zipSize": 176543951,
+  "zipSha256": "2d0de3d695416cc01eaf30d6eea4114605109ee9f117d98015908819f3656f8c",
   "page": "https://harhallel.github.io/fonat/",
-  "notes": "תיקון העדכון העצמי: הכפתור עובד שוב. וגם פס הבחירה המרובה נעצר בקצה פאנל הניהול.",
+  "notes": "רשימת המשקלים נשארת פתוחה אחרי בחירת משקל. וגם: כפתור העדכון עובד שוב.",
   "published": "2026-12-29"
 }
