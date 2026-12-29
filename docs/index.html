@@ -153,17 +153,17 @@ footer{padding:34px 0 46px;border-top:1px solid rgba(255,255,255,.08);display:fl
   <section id="contact">
     <h2>דברו איתנו</h2>
     <p class="lede" style="margin-bottom:18px">משהו לא עובד, גופן לא מופיע, או שיש לכם רעיון? כתבו כאן. ההודעה מגיעה לעוזר של הלל, לא לכתובת מייל.</p>
-    <form id="cf" style="max-width:620px">
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <label style="flex:1 1 220px;font-size:13px;color:var(--ink2)">שם (לא חובה)
-          <input name="name" maxlength="60" style="display:block;width:100%;margin-top:6px;height:40px;padding:0 12px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;color:var(--ink);font:inherit">
+    <form id="cf" style="max-width:620px;box-sizing:border-box">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;box-sizing:border-box;max-width:100%">
+        <label style="flex:1 1 220px;min-width:0;box-sizing:border-box;font-size:13px;color:var(--ink2)">שם (לא חובה)
+          <input name="name" maxlength="60" style="display:block;box-sizing:border-box;width:100%;margin-top:6px;height:40px;padding:0 12px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;color:var(--ink);font:inherit">
         </label>
-        <label style="flex:1 1 220px;font-size:13px;color:var(--ink2)">דרך ליצור קשר (לא חובה)
-          <input name="contact" maxlength="120" style="display:block;width:100%;margin-top:6px;height:40px;padding:0 12px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;color:var(--ink);font:inherit">
+        <label style="flex:1 1 220px;min-width:0;box-sizing:border-box;font-size:13px;color:var(--ink2)">דרך ליצור קשר (לא חובה)
+          <input name="contact" maxlength="120" style="display:block;box-sizing:border-box;width:100%;margin-top:6px;height:40px;padding:0 12px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;color:var(--ink);font:inherit">
         </label>
       </div>
       <label style="display:block;margin-top:12px;font-size:13px;color:var(--ink2)">ההודעה
-        <textarea name="message" required maxlength="2000" rows="5" style="display:block;width:100%;margin-top:6px;padding:10px 12px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;color:var(--ink);font:inherit;resize:vertical"></textarea>
+        <textarea name="message" required maxlength="2000" rows="5" style="display:block;box-sizing:border-box;width:100%;margin-top:6px;padding:10px 12px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;color:var(--ink);font:inherit;resize:vertical"></textarea>
       </label>
       <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
       <div style="display:flex;align-items:center;gap:14px;margin-top:14px">
