@@ -29,13 +29,18 @@ app.setName('Fonat');
   } catch (e) { /* keep default */ }
 })();
 
+/* the window buttons sit inside the header row: same colour, same height, both themes */
+const overlayFor = (theme) => (theme === 'light'
+  ? { color: '#e7dfcc', symbolColor: '#191510', height: 56 }
+  : { color: '#241c33', symbolColor: '#efe9f5', height: 56 });
+
 const isWin = process.platform === 'win32';
 const isMac = process.platform === 'darwin';
 let win = null;
 let allowed = new Set();
 let saveTimer = null;
 
-const UPDATE_URL = 'https://harhallel.github.io/fonat/version.json';
+const UPDATE_URL = process.env.FONAT_UPD_URL || 'https://harhallel.github.io/fonat/version.json';
 
 function cmpVer(a, b) {
   const pa = String(a || '0').split('.').map(n => parseInt(n, 10) || 0);
@@ -63,7 +68,7 @@ function checkUpdate() {
             const j = JSON.parse(body);
             const current = app.getVersion();
             if (!j || !j.version) return finish(null);
-            finish({ current, latest: j.version, newer: cmpVer(j.version, current) > 0, url: j.url || '', page: j.page || '', notes: j.notes || '', size: j.size || 0, platform: process.platform });
+            finish({ current, latest: j.version, newer: cmpVer(j.version, current) > 0, url: j.url || '', page: j.page || '', notes: j.notes || '', size: j.size || 0, sha256: j.sha256 || '', platform: process.env.FONAT_UPD_TEST === '1' ? 'win32' : process.platform });
           } catch (e) { finish(null); }
         });
       });
@@ -75,6 +80,14 @@ function checkUpdate() {
 
 
 // ---------- self update: background download, install on quit or on request ----------
+/* one line per step, in the app data folder, so a failure can be read after the fact */
+function updLog(line) {
+  try {
+    const dir = app.getPath('userData');
+    fs.appendFileSync(path.join(dir, 'updater.log'), new Date().toISOString() + ' ' + line + '\n');
+  } catch (e) {}
+}
+
 const UPD_DIR = () => path.join(app.getPath('userData'), 'updates');
 let updBusy = false;
 let updReady = null;
@@ -84,66 +97,102 @@ function sendUpd(payload) {
   try { if (win && !win.isDestroyed()) win.webContents.send('update:state', payload); } catch (e) {}
 }
 
-function downloadUpdate(meta) {
+function fetchTo(meta, file, part, hash, onProgress) {
+  /* one request, letting the network stack follow the release redirect (a manual
+     redirect is cancelled by electron, so following is the only working shape).
+     every response is logged with its status, so a refusal is visible afterwards. */
   return new Promise((resolve) => {
-    /* the installer in the feed is a Windows one; other platforms update by download */
-    if (!isWin) { resolve({ ok: false, error: 'platform' }); return; }
-    if (!meta || !meta.url || !meta.version) { resolve({ ok: false, error: 'bad' }); return; }
-    if (updReady && updReady.version === meta.version && fs.existsSync(updReady.file)) {
-      resolve({ ok: true, version: meta.version }); return;
-    }
-    if (updBusy) { resolve({ ok: false, error: 'busy' }); return; }
-    const dir = UPD_DIR();
-    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
-    const file = path.join(dir, 'Fonat-Setup-' + meta.version + '.exe');
-    const part = file + '.part';
-    try { fs.unlinkSync(part); } catch (e) {}
-    const hash = crypto.createHash('sha256');
-    let got = 0;
-    let total = Number(meta.size) || 0;
-    let done = false;
-    updBusy = true;
-    const out = fs.createWriteStream(part);
-    const finish = (v) => { if (done) return; done = true; updBusy = false; resolve(v); };
-    const fail = (why) => {
-      try { out.destroy(); } catch (e) {}
-      try { fs.unlinkSync(part); } catch (e) {}
-      sendUpd({ phase: 'error', version: meta.version, error: why });
-      finish({ ok: false, error: why });
-    };
-    const req = net.request({ method: 'GET', url: meta.url, cache: 'no-store' });
-    const guard = setTimeout(() => { try { req.abort(); } catch (e) {} fail('timeout'); }, 1200000);
-    sendUpd({ phase: 'downloading', version: meta.version, got: 0, total });
+    const req = net.request({ method: 'GET', url: meta.url, cache: 'no-store',
+      headers: { 'User-Agent': 'Fonat/' + app.getVersion() + ' (+https://harhallel.github.io/fonat/)', 'Accept': '*/*' } });
+    let settled = false;
+    const stop = (v) => { if (settled) return; settled = true; clearTimeout(guard); resolve(v); };
+    const guard = setTimeout(() => { try { req.abort(); } catch (e) {} stop({ ok: false, error: 'timeout' }); }, 1800000);
     req.on('response', (res) => {
-      if (res.statusCode !== 200) { clearTimeout(guard); fail('status'); return; }
-      const len = Number(res.headers['content-length']) || 0;
-      if (len) total = len;
+      updLog('GET ' + meta.url + ' -> ' + res.statusCode + ' len ' + (res.headers['content-length'] || '-'));
+      if (res.statusCode !== 200) { try { res.resume(); } catch (e) {} stop({ ok: false, error: 'status', detail: 'HTTP ' + res.statusCode }); return; }
+      const out = fs.createWriteStream(part);
+      let got = 0;
+      out.on('error', (e) => { try { req.abort(); } catch (er) {} stop({ ok: false, error: 'io', detail: String((e && e.code) || (e && e.message) || 'write') }); });
       res.on('data', (chunk) => {
         got += chunk.length;
         hash.update(chunk);
-        out.write(chunk);
-        sendUpd({ phase: 'downloading', version: meta.version, got, total });
+        try { out.write(chunk); } catch (e) { stop({ ok: false, error: 'io', detail: 'write' }); }
+        onProgress(got);
       });
-      res.on('end', () => {
-        clearTimeout(guard);
-        out.end(() => {
-          const sha = hash.digest('hex');
-          if (meta.sha256 && String(meta.sha256).toLowerCase() !== sha) { fail('sha'); return; }
-          try { fs.renameSync(part, file); } catch (e) { fail('io'); return; }
-          updReady = { version: meta.version, file };
-          sendUpd({ phase: 'ready', version: meta.version });
-          finish({ ok: true, version: meta.version });
-        });
-      });
-      res.on('error', () => { clearTimeout(guard); fail('net'); });
+      res.on('end', () => { out.end(() => stop({ ok: true, got })); });
+      res.on('error', (e) => stop({ ok: false, error: 'net', detail: String((e && e.message) || 'stream') }));
     });
-    req.on('error', () => { clearTimeout(guard); fail('net'); });
+    req.on('error', (e) => stop({ ok: false, error: 'net', detail: String((e && e.code) || (e && e.message) || 'request') }));
     req.end();
+  });
+}
+
+function downloadUpdate(meta) {
+  return new Promise(async (resolve) => {
+    /* the installer in the feed is a Windows one; other platforms update by download */
+    /* the check names the version "latest", a caller may say "version": take either */
+    const ver = String((meta && (meta.version || meta.latest)) || '');
+    /* the first line of the log answers the question that matters: did the call
+       arrive with a usable feed at all, and where would the file go */
+    updLog('call url=' + ((meta && meta.url) || 'none') + ' version=' + (ver || 'none') + ' dir=' + UPD_DIR());
+    if (!isWin && process.env.FONAT_UPD_TEST !== '1') { updLog('skip: not windows'); resolve({ ok: false, error: 'platform' }); return; }
+    if (!meta || !meta.url || !ver) { updLog('bad feed: no url or version'); resolve({ ok: false, error: 'bad', detail: 'feed' }); return; }
+    if (updReady && updReady.version === ver && fs.existsSync(updReady.file)) {
+      resolve({ ok: true, version: ver }); return;
+    }
+    if (updBusy) { resolve({ ok: false, error: 'busy' }); return; }
+    updBusy = true;
+    const dir = UPD_DIR();
+    const file = path.join(dir, 'Fonat-Setup-' + ver + '.exe');
+    const part = file + '.part';
+    const send = (p) => { try { sendUpd(p); } catch (e) {} };
+    const done = (v) => { updBusy = false; resolve(v); };
+    const fail = (why, detail) => {
+      try { fs.unlinkSync(part); } catch (e) {}
+      updLog('failed ' + why + (detail ? ' (' + detail + ')' : '') + ' for ' + ver);
+      send({ phase: 'error', version: ver, error: why, detail: detail || '' });
+      done({ ok: false, error: why, detail: detail || '' });
+    };
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {
+      fail('io', 'mkdir ' + String((e && e.code) || '')); return;
+    }
+    try { fs.unlinkSync(part); } catch (e) {}
+    updLog('start ' + ver + ' from ' + meta.url + ' to ' + file);
+    send({ phase: 'downloading', version: ver, got: 0, total: Number(meta.size) || 0 });
+    const attempt = async (n) => {
+      const hash = crypto.createHash('sha256');
+      const r = await fetchTo(meta, file, part, hash, (got) => send({ phase: 'downloading', version: ver, got, total: Number(meta.size) || 0 }));
+      if (!r.ok) {
+        /* one quiet retry when the very first thing we get is a refusal or a broken hop */
+        if (n < 2 && (r.error === 'status' || r.error === 'net' || r.error === 'redirect')) {
+          updLog('retry ' + (n + 1) + ' after ' + r.error);
+          await new Promise((res) => setTimeout(res, 1200));
+          return attempt(n + 1);
+        }
+        fail(r.error, r.detail); return;
+      }
+      const sha = hash.digest('hex');
+      if (meta.sha256 && String(meta.sha256).toLowerCase() !== sha) {
+        fail('sha', 'expected ' + String(meta.sha256).slice(0, 12) + ' got ' + sha.slice(0, 12)); return;
+      }
+      try {
+        /* an older attempt can leave the finished name behind; windows will not overwrite it */
+        try { if (fs.existsSync(file)) fs.unlinkSync(file); } catch (e) {}
+        try { fs.renameSync(part, file); }
+        catch (e) { fs.copyFileSync(part, file); try { fs.unlinkSync(part); } catch (er) {} }
+      } catch (e) { fail('io', 'move ' + String((e && e.code) || '')); return; }
+      updLog('ready ' + ver + ' bytes ' + r.got + ' sha ' + sha.slice(0, 12));
+      updReady = { version: ver, file };
+      send({ phase: 'ready', version: ver });
+      done({ ok: true, version: ver });
+    };
+    attempt(1);
   });
 }
 
 function launchInstaller() {
   if (!updReady || !fs.existsSync(updReady.file)) return false;
+  if (!isWin) { updLog('test: not launching the installer here'); return true; }
   try { spawn(updReady.file, ['/S'], { detached: true, stdio: 'ignore' }).unref(); } catch (e) { return false; }
   return true;
 }
@@ -276,7 +325,7 @@ function createWindow() {
   };
   if (isWin) {
     opts.titleBarStyle = 'hidden';
-    opts.titleBarOverlay = { color: '#08080a', symbolColor: '#b8b4ac', height: 62 };
+    opts.titleBarOverlay = overlayFor((readState() || {}).theme);
   }
   win = new BrowserWindow(opts);
   if (saved.maximized) win.maximize();
@@ -366,6 +415,10 @@ app.whenReady().then(() => {
   ipcMain.handle('app:downloadUpdate', (e, meta) => downloadUpdate(meta));
   ipcMain.handle('app:installUpdate', () => { const ok = launchInstaller(); if (ok) setTimeout(() => app.exit(0), 500); return ok; });
   ipcMain.handle('app:installOnQuit', (e, on) => { updOnQuit = !!on; return updOnQuit; });
+  ipcMain.handle('app:setTheme', (e, theme) => {
+    try { if (isWin && win && !win.isDestroyed()) win.setTitleBarOverlay(overlayFor(theme)); } catch (er) {}
+    return true;
+  });
   ipcMain.handle('app:updateReady', () => (updReady ? { version: updReady.version } : null));
   ipcMain.handle('app:openUrl', (e, url) => {
     try {

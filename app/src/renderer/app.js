@@ -59,6 +59,8 @@ function serialize() {
 }
 function applyTheme() {
   document.documentElement.dataset.theme = state.theme === 'light' ? 'light' : 'dark';
+  /* the window buttons are part of the header, so they change with the paper */
+  try { window.gopniya.setTheme(state.theme); } catch (e) {}
 }
 function scheduleSave() {
   clearTimeout(saveTimer);
@@ -387,7 +389,13 @@ function metaHTML(f) {
   '</span>');
   return out.join('');
 }
+/* families whose weight list is open: kept outside the row so a re-render does not close it */
+const openStyles = new Set();
 function stylesHTML(f) {
+  if (openStyles.has(f.key)) {
+    return f.faces.map(face => '<button class="sty' + (face.ps === f.active ? ' on' : '') + '" data-act="style" data-ps="' + esc(face.ps) + '">' + esc(face.style || 'Regular') + '</button>').join('') +
+      '<button class="sty less" data-act="less" title="הסתרת רשימת המשקלים">הסתר</button>';
+  }
   const max = 4;
   const list = f.faces.slice(0, max).map(face =>
     '<button class="sty' + (face.ps === f.active ? ' on' : '') + '" data-act="style" data-ps="' + esc(face.ps) + '">' + esc(face.style || 'Regular') + '</button>').join('');
@@ -401,7 +409,7 @@ function rowHTML(f) {
       (state.bulk ? '<button class="cb" data-act="sel" aria-label="בחירה">' + (sel ? CHECK : '') + '</button>' : '') +
       '<h3 class="fam" data-act="open" title="' + esc(f.faces.map(x => (x.full || f.name) + ' · ' + x.ps).join('\n')) + '"><bdi>' + esc(f.name) + '</bdi></h3>' +
       catChipHTML(f) +
-      '<div class="styles">' + stylesHTML(f) + '</div>' +
+      '<div class="styles' + (openStyles.has(f.key) ? ' expanded' : '') + '">' + stylesHTML(f) + '</div>' +
       '<div class="meta">' + metaHTML(f) + '</div>' +
       '<div class="acts">' +
         '<button class="act like' + (rating === 1 ? ' on' : '') + '" data-act="like" title="' + (rating === 1 ? 'אהבתי, לחיצה לביטול' : 'אהבתי') + '" aria-pressed="' + (rating === 1) + '">' +
@@ -1001,8 +1009,21 @@ function wire() {
       const f = state.byKey.get(key);
       const box = row.querySelector('.styles');
       box.style.maxHeight = 'none';
-      box.innerHTML = f.faces.map(face => '<button class="sty' + (face.ps === f.active ? ' on' : '') + '" data-act="style" data-ps="' + esc(face.ps) + '">' + esc(face.style || 'Regular') + '</button>').join('');
+      box.classList.add('expanded');
+      openStyles.add(key);
+      /* the weights drop to a line of their own, so the name and the badges keep their columns,
+         and the last chip closes it again: an expansion always has a way back */
+      box.innerHTML = f.faces.map(face => '<button class="sty' + (face.ps === f.active ? ' on' : '') + '" data-act="style" data-ps="' + esc(face.ps) + '">' + esc(face.style || 'Regular') + '</button>').join('') +
+        '<button class="sty less" data-act="less" title="הסתרת רשימת המשקלים">הסתר</button>';
       markViewed(key);
+    }
+    else if (name === 'less') {
+      const box = row.querySelector('.styles');
+      const f = state.byKey.get(key);
+      openStyles.delete(key);
+      box.classList.remove('expanded');
+      box.style.maxHeight = '';
+      box.innerHTML = f ? stylesHTML(f) : '';
     } else if (name === 'edit') editPop(act, [key]);
     else if (name === 'foundry') foundryPop(act, key);
   });
@@ -1199,7 +1220,7 @@ function closeUpdDlg() { $('#updDlg').hidden = true; }
 
 function updStart() {
   updPhase('downloading', { got: 0, total: Number(updInfo.size) || 0 });
-  window.gopniya.downloadUpdate(updInfo).then((r) => { if (!r || !r.ok) updPhase('error'); });
+  window.gopniya.downloadUpdate(updInfo).then((r) => { if (!r || !r.ok) updPhase('error', r || {}); });
 }
 
 function updPhase(phase, data) {
@@ -1240,8 +1261,23 @@ function updPhase(phase, data) {
       toast('הגרסה תותקן כשתסגור את פונאט');
     });
   } else if (phase === 'error') {
+    /* say what actually happened: a bare "failed" hides the one detail that explains it */
+    const why = (data && data.error) || '';
+    const detail = (data && data.detail) || '';
+    const reasons = {
+      status: 'השרת החזיר תשובה לא תקינה' + (detail ? ' (' + detail + ')' : ''),
+      net: 'החיבור נקטע בדרך' + (detail ? ' (' + detail + ')' : ''),
+      timeout: 'ההורדה לא הסתיימה בזמן',
+      sha: 'הקובץ שירד לא עבר בדיקת שלמות',
+      io: 'לא הצלחתי לכתוב את הקובץ לדיסק' + (detail ? ' (' + detail + ')' : ''),
+      redirect: 'הקישור להורדה לא הוביל לקובץ',
+      busy: 'הורדה אחרת כבר רצה',
+      bad: 'פרטי העדכון חסרים',
+      platform: 'העדכון הזה לא נתמך במערכת הזאת'
+    };
     title.textContent = 'ההורדה לא הצליחה';
-    text.textContent = 'אפשר לנסות שוב, או להוריד ידנית מעמוד ההורדה.';
+    text.textContent = (reasons[why] || 'אפשר לנסות שוב, או להוריד ידנית מעמוד ההורדה.') +
+      '. פרטים נשמרו בקובץ updater.log בתיקיית הנתונים.';
     bar.hidden = true;
     add('נסה שוב', true, updStart);
     add('עמוד ההורדה', false, () => { window.gopniya.openUrl(updInfo.page || updInfo.url); });
@@ -1254,7 +1290,7 @@ try {
     if (!s) return;
     if (s.phase === 'downloading') updPhase('downloading', s);
     else if (s.phase === 'ready') { updPhase('ready'); window.gopniya.installOnQuit(true); }
-    else if (s.phase === 'error') updPhase('error');
+    else if (s.phase === 'error') updPhase('error', s);
   });
 } catch (e) {}
 boot();

@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('gopniya', {
   downloadUpdate: (meta) => ipcRenderer.invoke('app:downloadUpdate', meta),
   installUpdate: () => ipcRenderer.invoke('app:installUpdate'),
   installOnQuit: (on) => ipcRenderer.invoke('app:installOnQuit', on),
+  setTheme: (t) => ipcRenderer.invoke('app:setTheme', t),
   updateReady: () => ipcRenderer.invoke('app:updateReady'),
   onUpdateState: (cb) => ipcRenderer.on('update:state', (e, s) => cb(s))
 });
