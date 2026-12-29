@@ -1,9 +1,11 @@
 {
   "version": "0.6.1",
   "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.6.1.exe",
-  "portable": "https://github.com/harhallel/fonat/releases/download/v0.6.0/fonat-win64.zip",
+  "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
   "size": 159270367,
   "sha256": "1a082ef9fa915e2735a0197f2d66fe93dbf5def420f320d1a6385fcf785d3e57",
+  "zipSize": 176456724,
+  "zipSha256": "d190a7074e36b35cf941c990361f74fc233ce9cd8931efdc12f959478e40bf2c",
   "page": "https://harhallel.github.io/fonat/",
   "notes": "תיקון העדכון העצמי: הודעת שגיאה אמיתית, קובץ לוג, בדיקת שלמות שחזרה לפעול, טיפול בקובץ קיים ובשגיאת כתיבה, וניסיון חוזר.",
   "published": "2026-12-29"
