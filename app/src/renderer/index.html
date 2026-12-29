@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; img-src 'self' app: data:; style-src 'self' 'unsafe-inline' app:; font-src 'self' app: data:; script-src 'self' app:">
+<title>פונאט</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <img class="mark" src="assets/logo.png" alt="" aria-hidden="true">
+      <div class="brand-txt"><span class="brand-name">פונאט</span><span class="brand-ver">0.3</span></div>
+    </div>
+    <div class="top-right">
+      <span class="stat" id="stat"></span>
+      <button class="pill icon" id="themeToggle" title="מצב בהיר או כהה" aria-label="החלפת מצב תצוגה">
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+        <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></svg>
+      </button>
+      <button class="pill" id="bulkToggle" title="בחירה מרובה לשינוי קטגוריה, תגיות ואוספים בבת אחת">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        בחירה
+      </button>
+      <button class="icon-btn" id="reload" title="סריקה מחדש של הגופנים">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4.5v5h-5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="row1">
+      <button class="pill icon pnl" id="panelBtn" title="תפריט ניהול: קטגוריות, תגיות ואוספים" aria-label="תפריט ניהול">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
+      </button>
+      <label class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="q" type="search" placeholder="חיפוש לפי שם…" autocomplete="off" spellcheck="false" aria-label="חיפוש גופן">
+      </label>
+      <button class="pill" id="fCat" data-facet="cats"><span class="dot" style="background:var(--amber)"></span>קטגוריה<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="pill" id="fLang" data-facet="langs">שפה<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="pill" id="fFoundry" data-facet="foundries">חברה<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="pill" id="fTags" data-facet="tags">תגיות<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="pill" id="fColl" data-facet="colls">אוספים<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="pill" id="tContains" title="סינון לפי מה שיש בגופן">מכיל<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="seg" id="tMode" hidden title="איך משולבים הסינונים">
+        <button type="button" data-mode="and">וגם</button>
+        <button type="button" data-mode="or">או</button>
+      </div>
+      <div class="sep"></div>
+      <button class="pill" id="tFav" title="רק מועדפים">מועדפים</button>
+      <button class="pill" id="tViewed" title="גופנים שנצפו לאחרונה">נצפו לאחרונה</button>
+      <button class="pill" id="tRate" title="מיון לפי דירוג והסתרת מה שלא אהבת">דירוג<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="spacer"></div>
+      <button class="pill" id="sortBtn" title="היפוך סדר המיון">א–ת</button>
+    </div>
+    <div class="row2">
+      <span class="pv-label">טקסט לתצוגה</span>
+      <input id="previewText" class="pv-input" dir="auto" spellcheck="false" aria-label="טקסט לתצוגה">
+      <div class="quick">
+        <button data-set="he">עברית</button>
+        <button data-set="en">English</button>
+        <button data-set="mix">אבגד 123</button>
+      </div>
+      <div class="size-ctl"><span class="pv-label">גודל</span><input id="size" type="range" min="18" max="64" step="1" value="32" aria-label="גודל התצוגה"></div>
+      <span class="stat" id="sizeVal">32px</span>
+    </div>
+  </section>
+
+  <div class="list-wrap" id="scroller">
+    <div id="newWrap" class="new-wrap" hidden></div>
+    <div class="count" id="countLine"></div>
+    <div class="list" id="list"></div>
+    <div class="count" id="emptyLine" hidden style="justify-content:center;padding:60px 0;font-size:14px">לא נמצאו גופנים שמתאימים לסינון</div>
+  </div>
+</div>
+
+<div class="gscreen" id="gscreen" hidden>
+  <header class="ghead">
+    <button class="gback" id="gBack" title="חזרה לרשימה" aria-label="חזרה">→</button>
+    <h2 class="gname" id="gName"></h2>
+    <div class="gmeta" id="gMeta"></div>
+  </header>
+  <div class="gstyles" id="gStyles"></div>
+  <div class="gprev">
+    <input id="gText" class="pv-input" dir="auto" spellcheck="false" aria-label="טקסט לתצוגה בגופן">
+    <div class="gsize"><span class="pv-label">גודל</span><input id="gSize" type="range" min="16" max="120" value="56" aria-label="גודל התצוגה"></div>
+  </div>
+  <div class="gout" id="gOut"></div>
+  <div class="gbody" id="gBody"></div>
+</div>
+<div class="gzoom" id="gZoom" hidden></div>
+<aside class="spnl" id="sidePanel" hidden></aside>
+<div class="tray" id="tray" hidden>
+  <div class="tray-items" id="trayItems"></div>
+  <button class="btn primary sm" id="openCompare">השוואה</button>
+  <button class="btn sm" id="clearCompare">ניקוי</button>
+</div>
+
+<div class="bulk" id="bulkBar" hidden>
+  <b id="bulkCount">0 נבחרו</b>
+  <button class="btn sm" id="bulkCat">קטגוריה</button>
+  <button class="btn sm" id="bulkTag">תיוג</button>
+  <button class="btn sm" id="bulkColl">אוסף</button>
+  <button class="btn sm" id="bulkFav">מועדפים</button>
+  <button class="btn sm" id="bulkAll">בחר הכול</button>
+  <button class="btn sm" id="bulkClear">ביטול</button>
+</div>
+
+<div class="compare" id="compare" hidden>
+  <div class="cmp-panel" role="dialog" aria-modal="true" aria-label="השוואת גופנים">
+    <div class="cmp-head">
+      <h2>השוואת גופנים</h2>
+      <input id="cmpText" class="cmp-edit" dir="auto" spellcheck="false" aria-label="טקסט להשוואה">
+      <button class="icon-btn" id="closeCompare" aria-label="סגירה">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="cmp-grid" id="cmpGrid"></div>
+  </div>
+</div>
+
+<div class="boot" id="boot">
+  <div class="boot-card">
+    <img class="boot-mark" src="assets/logo.png" alt="">
+    <h1>פונאט</h1>
+    <p id="bootMsg">סורק את הגופנים במחשב…</p>
+  </div>
+</div>
+
+<div class="updlg" id="updDlg" hidden>
+  <div class="upd-panel" role="dialog" aria-modal="true" aria-label="עדכון גרסה">
+    <h2 id="updTitle">עדכון</h2>
+    <p id="updText"></p>
+    <div class="upd-bar" id="updBar" hidden><i id="updFill"></i></div>
+    <div class="upd-actions" id="updActions"></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
