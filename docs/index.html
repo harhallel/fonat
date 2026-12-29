@@ -36,16 +36,16 @@ h1 em{font-style:normal;color:var(--amber)}
 .btn.ghost:hover{background:rgba(255,255,255,.05);filter:none}
 .smartscreen{margin-top:16px;max-width:620px;font-size:13.5px;line-height:1.6;color:var(--ink2);background:rgba(242,192,120,.07);border:1px solid rgba(242,192,120,.22);border-radius:12px;padding:12px 14px}
 .smartscreen b{color:var(--amber2);font-weight:600}
-.alt{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13.5px}
+.alt{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13.5px;flex-wrap:wrap}
 .altlink{color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
 .altlink:hover{color:var(--ink)}
 .q{position:relative;width:18px;height:18px;border-radius:50%;border:1px solid var(--line2);color:var(--ink3);
   font-size:11px;display:inline-grid;place-items:center;cursor:help;flex:none;outline:none}
 .q:hover,.q:focus{border-color:var(--amber-line);color:var(--amber2)}
-.qtip{display:none;position:absolute;bottom:26px;right:-40px;width:280px;z-index:20;text-align:right;
+.qtip{display:none;flex-basis:100%;max-width:560px;text-align:right;margin-top:4px;
   background:var(--pop-bg,#16161a);border:1px solid var(--line2);border-radius:12px;padding:11px 13px;
-  font-size:12.5px;line-height:1.6;color:var(--ink2);box-shadow:0 20px 50px -18px #000}
-.q:hover .qtip,.q:focus .qtip{display:block}
+  font-size:12.5px;line-height:1.6;color:var(--ink2)}
+.q:hover ~ .qtip,.q:focus ~ .qtip{display:block}
 .btn svg{width:18px;height:18px}
 .meta{font-size:13px;color:var(--ink3);line-height:1.6}
 .meta b{color:var(--ink2);font-weight:600}
@@ -92,8 +92,9 @@ footer{padding:34px 0 46px;border-top:1px solid var(--line);display:flex;justify
     </div>
     <div class="alt">
       <a class="altlink" href="https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip" target="_blank" rel="noopener">או הורד גרסה ניידת (ZIP, בלי התקנה)</a>
-      <span class="q" tabindex="0" role="button" aria-label="מה זה גרסה ניידת">?<span class="qtip">גרסה ניידת היא אותו דבר בלי התקנה: קובץ ZIP שמחלצים לכל תיקייה או כונן USB ומריצים משם.
-        היא לא מתעדכנת לבד, וצריך להוריד גרסה חדשה ידנית. טובה למי שרוצה לנסות בלי לגעת במחשב.</span></span>
+      <span class="q" tabindex="0" role="button" aria-label="מה זה גרסה ניידת">?</span>
+      <div class="qtip">גרסה ניידת היא אותו דבר בלי התקנה: קובץ ZIP שמחלצים לכל תיקייה או כונן USB ומריצים משם.
+        היא לא מתעדכנת לבד, וצריך להוריד גרסה חדשה ידנית. טובה למי שרוצה לנסות בלי לגעת במחשב.</div>
     </div>
     <div class="smartscreen"><b>אזהרה שתקפוץ:</b> המתקין לא חתום בתעודה, ולכן ווינדוס תציג אזהרה של SmartScreen.
       לוחצים <b>מידע נוסף</b> ואז <b>הפעל בכל זאת</b>. זו אזהרה סטנדרטית לכל תוכנה בלי תעודת חתימה.</div>
