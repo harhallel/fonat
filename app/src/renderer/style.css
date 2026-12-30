@@ -251,10 +251,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
   box-shadow:0 14px 34px -14px #000;animation:fade .15s ease}
 
 @media (max-width:1000px){
-  .fam{max-width:100%;flex:1 1 auto}
-  .meta{margin-inline-start:0;justify-content:flex-start;flex:1 1 100%;order:5}
+  /* the row wraps only when it truly runs out of room: no part is given a full line up front,
+     the weight list takes the slack and the marks drop to a second line only when they must */
+  .fam{max-width:100%;flex:0 1 auto;min-width:64px}
+  .meta{margin-inline-start:0;justify-content:flex-start;flex:0 0 auto;order:5;flex-wrap:wrap}
   .row-top{flex-wrap:wrap;row-gap:7px}
-  .styles{flex:1 1 100%}
+  .styles{flex:1 1 auto;min-width:0;flex-wrap:nowrap}
   .acts{margin-inline-start:auto}
   .cmp-grid{grid-template-columns:1fr!important}
   .cmp-col{border-inline-start:0;border-top:1px solid var(--line)}
@@ -782,9 +784,9 @@ html:not([data-theme="light"]) .badge.s-he.on{color:var(--teal);background:color
   /* the panel open in a narrow window keeps the row's two-line shape: the font name and the
      weight chips stay whole, and the marks take a line of their own instead of squeezing the name */
   .app.docked .row-top{flex-wrap:wrap;row-gap:5px}
-  .app.docked .fam{max-width:100%;flex:1 1 auto;min-width:0}
+  .app.docked .fam{max-width:100%;flex:0 1 auto;min-width:64px}
   .app.docked .styles{flex:1 1 auto;min-width:0;flex-wrap:nowrap}
-  .app.docked .meta{margin-inline-start:0;justify-content:flex-start;flex:1 1 100%;order:5;flex-wrap:wrap}
+  .app.docked .meta{margin-inline-start:0;justify-content:flex-start;flex:0 0 auto;order:5;flex-wrap:wrap}
   /* the two-line row drops the fixed columns: the marks pack tight against the edge in the same
      order, and only the marks that are on take space */
   .app.docked .row-top .badge.off{display:none}
