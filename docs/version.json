@@ -1,12 +1,12 @@
 {
-  "version": "0.8.1",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.8.1.exe",
+  "version": "0.8.2",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.8.2.exe",
   "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
-  "size": 159505724,
-  "sha256": "7907013c2d43536b277c9564b7cf01e40de89d0c9e0a28bd25897f75696a3e0a",
-  "zipSize": 159467155,
-  "zipSha256": "e8314b12e35449d689a179d7f9c31044489c3d5f7e1feae477670e48d14f7f5a",
+  "size": 159686917,
+  "sha256": "b3f4c5c3898415ff59958d72cbff8d77eeb86e1b338c82f871c5f98a556168d5",
+  "zipSize": 159649028,
+  "zipSha256": "28536ea0a38b4faebd7dc4fb322cc497f6ff02754843a223889d7617087a3999",
   "page": "https://harhallel.github.io/fonat/",
-  "notes": "תיקונים: אוסף Adobe Fonts נבנה לבד מהמקור, מצב בהיר במסך הפתיחה והסיור, ערכת הנושא נשמרת עם ההפעלה, חלון מה חדש מופיע אחרי הסיור, וכפתור מה חדש בהגדרות.",
+  "notes": "מצב בהיר מסודר בכל המסכים והטוסטים, ערכת נושא נשמרת, אוסף Adobe Fonts אוטומטי, בדיקת עדכון ידנית בהגדרות, בלי נקודות צבע בתגיות ובאוספים, ורענון חי של פאנל הניהול.",
   "published": "2026-12-30"
 }
