@@ -295,6 +295,7 @@ function tagList() {
 /* ---------- faces ---------- */
 let faceSeq = 0, faceBytes = 0;
 const FACE_BUDGET = 170 * 1024 * 1024;
+const FACE_MAX = 60;   /* a scroll pass touched 102 faces; 60 covers what is on screen twice over */
 const faceCache = new Map();
 const facePromises = new Map();
 
@@ -311,7 +312,7 @@ function dropFace(key) {
   });
 }
 function trimFaces() {
-  while (faceCache.size > 1 && (faceBytes > FACE_BUDGET || faceCache.size > 200)) dropFace(faceCache.keys().next().value);
+  while (faceCache.size > 1 && (faceBytes > FACE_BUDGET || faceCache.size > FACE_MAX)) dropFace(faceCache.keys().next().value);
 }
 function getFace(ps) {
   const face = state.faceByPs.get(ps);
@@ -873,19 +874,112 @@ function hydrate(el) {
 function observe() {
   if (io) io.disconnect();
   io = new IntersectionObserver(entries => {
-    entries.forEach(en => { if (en.isIntersecting) hydrate(en.target); });
-  }, { root: scroller, rootMargin: '700px 0px' });
+    entries.forEach(en => { if (en.isIntersecting && document.visibilityState === 'visible') hydrate(en.target); });
+  }, { root: scroller, rootMargin: '300px 0px' });
   $$('.pv, .cmp-sample, .cmp-line', document).forEach(el => io.observe(el));
+}
+/* ---------- the list is windowed ----------
+   249 rows meant 9,259 nodes painted on every frame. Only the rows around the viewport
+   live in the DOM now; two spacers keep the scrollbar the same length as the full list.
+   Row heights are measured as they render and remembered per family, so a row that comes
+   back looks exactly as it left. */
+const rowHeights = new Map();
+let listItems = [];
+let winRange = { start: 0, end: 0 };
+let scrollTick = 0;
+
+const DEFAULT_ROW_H = 90;
+function rowHeight(f) {
+  return rowHeights.get(f.key) || DEFAULT_ROW_H;
+}
+/* every row is measured once per list, off-screen and without content-visibility skipping it,
+   so the spacers are exact: no drifting scrollbar, no jumping view, and the bottom of the list
+   is where the scrollbar says it is */
+let heightsFor = '';
+function ensureHeights(items) {
+  const first = items.length ? items[0].key : '';
+  const last = items.length ? items[items.length - 1].key : '';
+  const sig = [items.length, first, last, state.size, state.preview, innerWidth, state.theme].join('|');
+  if (heightsFor === sig) return;
+  const probe = document.createElement('div');
+  probe.className = 'list vprobe';
+  probe.style.width = listEl.clientWidth + 'px';
+  probe.innerHTML = items.map(rowHTML).join('');
+  document.body.appendChild(probe);
+  probe.querySelectorAll('.row').forEach(el => {
+    const k = el.getAttribute('data-key');
+    if (k) rowHeights.set(k, el.offsetHeight);
+  });
+  probe.remove();
+  heightsFor = sig;
+}
+function computeWindow(items) {
+  const viewH = scroller.clientHeight || 800;
+  const top = Math.max(0, scroller.scrollTop - listEl.offsetTop);
+  const buffer = Math.max(700, viewH);
+  const from = Math.max(0, top - buffer);
+  const to = top + viewH + buffer;
+  let acc = 0, start = 0, end = items.length;
+  for (let i = 0; i < items.length; i++) {
+    const h = rowHeight(items[i]);
+    if (acc + h > from) { start = i; break; }
+    acc += h;
+    start = i + 1;
+  }
+  let mid = acc, stop = items.length;
+  for (let i = start; i < items.length; i++) {
+    mid += rowHeight(items[i]);
+    if (mid >= to) { stop = i + 1; break; }
+  }
+  /* the estimate for the rows above and below the window; measured rows refine it */
+  let above = 0;
+  for (let i = 0; i < start; i++) above += rowHeight(items[i]);
+  let below = 0;
+  for (let i = stop; i < items.length; i++) below += rowHeight(items[i]);
+  return { start, end: stop, above, below };
 }
 function renderList() {
   const items = currentList();
-  listEl.innerHTML = items.map(rowHTML).join('');
+  listItems = items;
+  ensureHeights(items);
+  const w = computeWindow(items);
+  winRange = { start: w.start, end: w.end };
+  const rows = items.slice(w.start, w.end).map(rowHTML).join('');
+  listEl.innerHTML = '<div class="vpad" style="height:' + w.above + 'px"></div>' + rows +
+    '<div class="vpad" style="height:' + w.below + 'px"></div>';
   rowEls.clear();
   $$('.row', listEl).forEach(el => rowEls.set(el.getAttribute('data-key'), el));
   $('#emptyLine').hidden = items.length > 0;
   observe();
   renderCount();
   renderPills();
+}
+/* the band is only rebuilt when the viewport comes near its edge, not on every row it passes:
+   a re-render per scrolled row was ten rebuilds a second */
+function bandBounds() {
+  const pads = listEl.querySelectorAll('.vpad');
+  const top = pads.length ? parseFloat(pads[0].style.height || '0') : 0;
+  let h = 0;
+  for (let i = winRange.start; i < winRange.end; i++) h += rowHeight(listItems[i]);
+  return { top, bottom: top + h };
+}
+function onListScroll() {
+  if (scrollTick) return;
+  scrollTick = requestAnimationFrame(() => {
+    scrollTick = 0;
+    if (!listItems.length) return;
+    const viewH = scroller.clientHeight || 800;
+    const pos = Math.max(0, scroller.scrollTop - listEl.offsetTop);
+    const b = bandBounds();
+    let total = 0;
+    for (let i = 0; i < listItems.length; i++) total += rowHeight(listItems[i]);
+    const margin = Math.min(420, Math.round(viewH * 0.55));
+    const needTop = pos - margin;
+    const needBottom = pos + viewH + margin;
+    const canGoUp = b.top > 1;
+    const canGoDown = b.bottom < total - 1;
+    if ((canGoUp && needTop < b.top) || (canGoDown && needBottom > b.bottom)) renderList();
+  });
 }
 function renderCount() {
   const items = currentList();
@@ -1556,6 +1650,20 @@ function bulkKeys() { return Array.from(state.sel); }
 /* ---------- events ---------- */
 let qTimer = null;
 function wire() {
+  /* the windowed list follows the scrollbar */
+  scroller.addEventListener('scroll', onListScroll, { passive: true });
+  window.addEventListener('resize', () => { clearTimeout(window.__rzT); window.__rzT = setTimeout(renderList, 120); });
+  /* nothing runs while the window is hidden: a pending save is written now, and the
+     previews are re-observed when the window comes back */
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; try { window.gopniya.setState(serialize()); } catch (e) {} }
+      if (toastTimer) { clearTimeout(toastTimer); toastTimer = 0; }
+    } else {
+      observe();
+      onListScroll();
+    }
+  });
   $('#q').addEventListener('input', e => {
     state.query = e.target.value;
     clearTimeout(qTimer);
