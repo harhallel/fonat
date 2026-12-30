@@ -1,12 +1,12 @@
 {
-  "version": "0.8.0",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.8.0.exe",
+  "version": "0.8.1",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.8.1.exe",
   "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
-  "size": 159505223,
-  "sha256": "c39ef23ad5dd4860e8ffdaf55287d2b34646739fac58f4e72ee5f04705b35af9",
-  "zipSize": 159466659,
-  "zipSha256": "51d17af63d5ecee1e233209bb1f6621897c332f68fa4652e2d23a0d8e2fabce0",
+  "size": 159505724,
+  "sha256": "7907013c2d43536b277c9564b7cf01e40de89d0c9e0a28bd25897f75696a3e0a",
+  "zipSize": 159467155,
+  "zipSha256": "e8314b12e35449d689a179d7f9c31044489c3d5f7e1feae477670e48d14f7f5a",
   "page": "https://harhallel.github.io/fonat/",
-  "notes": "סיור קצר בפעם הראשונה, חלון מה חדש אחרי כל עדכון, ייצוא וייבוא הגדרות, וגם / או בכל הסינונים, החרגה בלחיצה ימנית, יצירה ומחיקה של תגיות וקטגוריות, ואוסף Adobe Fonts אוטומטי.",
+  "notes": "תיקונים: אוסף Adobe Fonts נבנה לבד מהמקור, מצב בהיר במסך הפתיחה והסיור, ערכת הנושא נשמרת עם ההפעלה, חלון מה חדש מופיע אחרי הסיור, וכפתור מה חדש בהגדרות.",
   "published": "2026-12-30"
 }

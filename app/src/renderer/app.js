@@ -61,7 +61,7 @@ const state = {
   dir: 'asc',
   preview: PANGS.he, size: 32,
   favorites: [], customCats: [], ratings: {}, overrides: {}, tagsByFamily: {}, tagNames: [], collections: [], viewed: {}, exclusions: { cats: [], langs: [], foundries: [], tags: [], colls: [] },
-  foundryByFamily: {}, onboarded: false, seenVersion: '', appVersion: '',
+  foundryByFamily: {}, adobeNo: false, onboarded: false, seenVersion: '', appVersion: '',
   theme: 'dark',
   compare: [], bulk: false, sel: new Set(),
   loaded: false
@@ -75,7 +75,7 @@ function serialize() {
     rateSort: state.rateSort, hideDisliked: state.hideDisliked, knownKeys: state.knownKeys,
     favorites: state.favorites, customCats: state.customCats, ratings: state.ratings, overrides: state.overrides, tags: state.tagsByFamily, tagNames: state.tagNames,
     collections: state.collections, viewed: state.viewed, exclusions: state.exclusions, foundries: state.foundryByFamily || {},
-    onboarded: state.onboarded, seenVersion: state.seenVersion,
+    adobeNo: state.adobeNo, onboarded: state.onboarded, seenVersion: state.seenVersion,
   };
 }
 function applyTheme() {
@@ -116,6 +116,7 @@ function applySaved(s) {
     state.overrides = ov;
   }
   if (s.tags && typeof s.tags === 'object') state.tagsByFamily = s.tags;
+  if (s.adobeNo === true) state.adobeNo = true;
   const EXK = ['cats', 'langs', 'foundries', 'tags', 'colls'];
   if (s.exclusions && typeof s.exclusions === 'object') {
     EXK.forEach(k => { if (Array.isArray(s.exclusions[k])) state.exclusions[k] = s.exclusions[k].filter(x => typeof x === 'string'); });
@@ -1352,10 +1353,14 @@ function adobeCollection(create, name) {
   if (!coll && create) { coll = { id: 'adobe', name: name || 'אדובי', keys: [] }; state.collections.push(coll); }
   return coll;
 }
+/* the collection exists because the fonts do: it is rebuilt from the scan, so a profile
+   that never carried a tag named אדובי still gets it, and it survives updates */
+const ADOBE_COLL_NAME = 'Adobe Fonts';
 function ensureAdobeCollection() {
+  if (state.adobeNo) return false;
   const keys = adobeKeys();
   if (!keys.length) return false;
-  const coll = adobeCollection(true);
+  const coll = adobeCollection(true, ADOBE_COLL_NAME);
   let changed = false;
   keys.forEach(k => { if (coll.keys.indexOf(k) === -1) { coll.keys.push(k); changed = true; } });
   return changed;
@@ -1665,8 +1670,7 @@ function wire() {
   });
   $$('.quick button').forEach(b => b.addEventListener('click', () => {
     state.preview = PANGS[b.getAttribute('data-set')] || PANGS.he;
-    applyTheme();
-  $('#previewText').value = state.preview;
+    $('#previewText').value = state.preview;
     scheduleSave();
     refreshPreview();
   }));
@@ -1825,7 +1829,14 @@ function showOnboard() {
   ov.hidden = false;
   renderObStep();
 }
-function closeOnboard() { const ov = $('#onboard'); if (ov) ov.hidden = true; }
+/* the tour and the release notes are two different things: someone who just upgraded
+   sees the tour first, and the notes open when the tour closes */
+let pendingNotes = '';
+function closeOnboard() {
+  const ov = $('#onboard');
+  if (ov) ov.hidden = true;
+  if (pendingNotes) { const v = pendingNotes; pendingNotes = ''; state.seenVersion = v; scheduleSave(); showWhatsNew(v); }
+}
 
 function showWhatsNew(ver) {
   const note = notesFor(ver);
@@ -1844,7 +1855,8 @@ function closeWhatsNew() { const ov = $('#whatsnew'); if (ov) ov.hidden = true; 
 function introAfterBoot() {
   if (!state.onboarded) {
     state.onboarded = true;
-    state.seenVersion = state.appVersion || '';
+    const v = state.appVersion || '';
+    if (v && state.seenVersion !== v) pendingNotes = v;
     scheduleSave();
     showOnboard();
     return;
@@ -1985,6 +1997,7 @@ async function refresh() {
   }
   state.loaded = true;
   $('#boot').hidden = true;
+  if (ensureAdobeCollection()) scheduleSave();
   detectNewFonts();
   renderList();
   /* the list is on screen: the first-run tour, or the notes for this version. it comes
@@ -2004,6 +2017,7 @@ async function boot() {
     const saved = await window.gopniya.getState();
     applySaved(saved);
     if (migrateAdobeTag()) scheduleSave();
+    applyTheme();
   } catch (e) {}
   $('#previewText').value = state.preview;
   applySize();
@@ -2532,7 +2546,10 @@ function renderPanel() {
           '<button class="btn sm" id="expState">ייצוא לקובץ</button>' +
           '<button class="btn sm" id="impState">ייבוא מקובץ</button>' +
         '</div>' +
-        '<button class="plink" id="replayTour">הצג סיור</button>' +
+        '<div class="plinks">' +
+          '<button class="plink" id="replayTour">הצג סיור</button>' +
+          '<button class="plink" id="wnOpen">מה חדש</button>' +
+        '</div>' +
         '<button class="plink" id="contactBtn">משהו לא עובד? כתבו לנו</button>' +
         '<div class="pnote">ההגדרות נשמרות במחשב הזה בלבד. אפשר להעביר אותן למחשב אחר בקובץ.</div>' +
       '</div>' +
@@ -2604,6 +2621,7 @@ function deletePanelValue(kind, id) {
     const i = state.collections.findIndex(c => c.id === id);
     if (i === -1) return;
     const name = state.collections[i].name;
+    if (id === 'adobe' || isAdobeName(name)) state.adobeNo = true;
     state.collections.splice(i, 1);
     state.colls = state.colls.filter(x => x !== id);
     if (state.exclusions) state.exclusions.colls = (state.exclusions.colls || []).filter(x => x !== id);
@@ -2622,6 +2640,7 @@ function wirePanel() {
     if (e.target.closest('#panelClose')) { closePanel(); return; }
     if (e.target.closest('#expState')) { exportSettings(); return; }
     if (e.target.closest('#replayTour')) { closePanel(); showOnboard(); return; }
+    if (e.target.closest('#wnOpen')) { closePanel(); showWhatsNew(state.appVersion || ''); return; }
     if (e.target.closest('#impState')) { importSettings(); return; }
     if (e.target.closest('#contactBtn')) { window.gopniya.openUrl('https://harhallel.github.io/fonat/contact.html'); return; }
     const del = e.target.closest('[data-pdel]');

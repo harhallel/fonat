@@ -694,6 +694,13 @@ html[data-theme="light"] .pv.miss,html[data-theme="light"] .pv.miss.loaded{opaci
 .ov-welcome.bg-shot .obw-bg{background:url(assets/onboard-welcome.jpg) center/cover no-repeat;opacity:.9}
 .ov-welcome.bg-shot::after{content:'';position:absolute;inset:0;background:rgba(36,28,51,.34);pointer-events:none}
 .ov-welcome.bg-deep .obw-bg{background:radial-gradient(120% 92% at 50% 4%,#3d3357 0%,#2c2442 46%,#241c33 100%)}
+/* the welcome card in the light theme: the same card on warm paper, not the dark plate.
+   ink, buttons and the yellow word all follow the theme so the card stays readable */
+html[data-theme="light"] .ov-welcome.bg-deep .obw-bg{background:radial-gradient(120% 92% at 50% 4%,#fffdf8 0%,#f7f1e5 46%,#efe6d5 100%)}
+html[data-theme="light"] .ov-welcome.bg-deep{border-bottom:1px solid var(--line)}
+html[data-theme="light"] .obw-y{color:var(--amber2)}
+html[data-theme="light"] .obw-logo{box-shadow:0 18px 44px -26px rgba(160,141,0,.55)}
+html[data-theme="light"] .obw-acts .btn.primary{color:#fffdf6}
 .obw-inner{position:relative;z-index:1;flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:44px 30px 0}
 .obw-logo{width:104px;height:104px;display:block;object-fit:contain;margin:0 0 6px;border-radius:24px;box-shadow:0 18px 44px -26px rgba(255,224,0,.5)}
 .obw-word{font-family:'FonatWordmark';font-weight:700;font-size:56px;line-height:1.02;color:var(--ink);text-align:center}
@@ -721,7 +728,10 @@ html[data-theme="light"] .pv.miss,html[data-theme="light"] .pv.miss.loaded{opaci
 .pfoot{border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
 .pacts{display:flex;gap:6px;padding:0 6px}
 .pacts .btn{flex:1 1 0;height:28px;font-size:11.5px;padding:0 6px;border-radius:0}
+.plinks{display:flex;align-items:center;gap:2px}
 .plink{display:block;width:100%;text-align:start;padding:8px 6px 2px;font-size:12px;color:var(--ink3);background:none;border:0}
+.plinks .plink{width:auto}
+.plinks .plink+.plink:before{content:'·';margin-inline-end:6px;color:var(--line2)}
 .plink:hover{color:var(--amber2)}
 .pnote{padding:4px 6px 0;font-size:11px;color:var(--ink3);line-height:1.5}
 
