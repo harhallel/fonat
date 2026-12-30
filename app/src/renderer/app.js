@@ -46,10 +46,13 @@ const SCRIPT_LABEL = {};
 SCRIPTS.forEach(s => { SCRIPT_LABEL[s.id] = s.label; });
 
 const PANGS = {
-  he: 'דג סקרן שט בים מאוכזב ולפתע מצא חברה',
+  he: 'דג סקרן שט לו בים זך, אך לפתע פגש חבורה נחמדה שצצה כך',
   en: 'The quick brown fox jumps over the lazy dog',
   mix: 'אבגדהוזחטיכךלמםנןסעפףצץקרשת · ABC abc 123'
 };
+/* the sample sentence was the short version until 0.8.4; a saved preview that is still the
+   old one moves with it, so an existing install shows the new sentence too */
+const OLD_PANG = 'דג סקרן שט בים מאוכזב ולפתע מצא חברה';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 
 const state = {
@@ -102,7 +105,7 @@ function scheduleSave() {
 }
 function applySaved(s) {
   if (!s) return;
-  if (typeof s.preview === 'string' && s.preview.trim()) state.preview = s.preview;
+  if (typeof s.preview === 'string' && s.preview.trim()) state.preview = s.preview === OLD_PANG ? PANGS.he : s.preview;
   if (typeof s.size === 'number' && s.size >= 18 && s.size <= 64) state.size = s.size;
   if (s.dir === 'desc') state.dir = 'desc';
   if (s.theme === 'light' || s.theme === 'dark') state.theme = s.theme;
