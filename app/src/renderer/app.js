@@ -674,7 +674,6 @@ function foundryChip(f) {
 function metaHTML(f) {
   const out = [];
   /* variable-width labels sit first, so they never move the badge columns */
-  if (f.source === 'adobe') out.push('<span class="badge src" title="גופן מספריית Adobe Fonts">Adobe</span>');
   const tg = tagsOf(f);
   tg.slice(0, 2).forEach(t => out.push('<span class="chip tag' + (excludedIn('tags', t) ? ' ex' : '') + '" data-tag="' + esc(t) + '" title="' + (excludedIn('tags', t) ? 'מוחרג, קליק ימני לביטול' : 'קליק ימני להחרגה') + '">' + esc(t) + '</span>'));
   if (tg.length > 2) out.push('<span class="chip tag" title="' + esc(tg.slice(2).join(', ')) + '">+' + (tg.length - 2) + '</span>');
@@ -701,6 +700,10 @@ function metaHTML(f) {
     '</span>' +
     foundryChip(f) +
   '</span>');
+  /* the source mark keeps a column of its own, anchored to the fixed badge group so every
+     row puts it in the same place, and a row without it leaves the same gap */
+  out.push('<span class="srcslot">' + (f.source === 'adobe'
+    ? '<span class="badge src" title="גופן מספריית Adobe Fonts">Adobe</span>' : '') + '</span>');
   return out.join('');
 }
 /* families whose weight list is open: kept outside the row so a re-render does not close it.

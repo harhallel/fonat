@@ -764,3 +764,6 @@ html:not([data-theme="light"]) .chip.tag{color:#8ab4f8;border-color:color-mix(in
 html:not([data-theme="light"]) .chip.coll{color:#b39ddb;border-color:color-mix(in srgb,#b39ddb 46%,transparent);background:color-mix(in srgb,#b39ddb 14%,transparent)}
 html:not([data-theme="light"]) .badge.s-en.on{color:#8ab4f8;background:color-mix(in srgb,#8ab4f8 14%,transparent);border-color:color-mix(in srgb,#8ab4f8 46%,transparent)}
 html:not([data-theme="light"]) .badge.s-he.on{color:var(--teal);background:color-mix(in srgb,var(--teal) 14%,transparent);border-color:color-mix(in srgb,var(--teal) 46%,transparent)}
+
+/* one column for the source mark, in every row */
+.srcslot{width:46px;flex:none;display:inline-flex;align-items:center}
