@@ -1188,7 +1188,7 @@ function editPop(anchor, keys) {
       h += '<input class="pop-input" id="tagInput" placeholder="תגית חדשה + Enter">';
       h += '<div class="pop-sep"></div><div class="pop-h">' + (multi ? 'אוספים ל-' + keys.length + ' גופנים' : 'אוספים') + '</div>';
       h += state.collections.length
-        ? state.collections.map(c => '<button class="pop-item ' + (curColls.indexOf(c.id) !== -1 ? 'on' : '') + '" data-coll="' + esc(c.id) + '"><span class="box">' + (curColls.indexOf(c.id) !== -1 ? CHECK : '') + '</span><span class="dot" style="background:#b39ddb"></span>' + esc(c.name) + '<span class="n">' + c.keys.length + '</span></button>').join('')
+        ? state.collections.map(c => '<button class="pop-item ' + (curColls.indexOf(c.id) !== -1 ? 'on' : '') + '" data-coll="' + esc(c.id) + '"><span class="box">' + (curColls.indexOf(c.id) !== -1 ? CHECK : '') + '</span>' + esc(c.name) + '<span class="n">' + c.keys.length + '</span></button>').join('')
         : '<div style="padding:4px 10px 8px;font-size:12px;color:var(--ink3)">' + (multi ? 'אין אוספים. אפשר ליצור מהכפתור "אוספים" למעלה.' : 'אין אוספים. אפשר ליצור מהכפתור "אוספים" למעלה.') + '</div>';
       /* a redraw keeps the menu's scroll, so a click on an item further down does not
          throw the list back to the top with the tick out of sight */
@@ -1390,12 +1390,12 @@ function migrateAdobeTag() {
 }
 function facetItems(kind) {
   if (kind === 'cats') return allCats().map(c => ({ id: c.id, label: c.label, color: c.color, n: catCount(c.id) })).sort(byLabel);
-  if (kind === 'langs') return SCRIPTS.map(s => ({ id: s.id, label: s.label, color: '#8ab4f8', n: state.families.filter(f => f.scripts.indexOf(s.id) !== -1).length })).sort(byLabel);
+  if (kind === 'langs') return SCRIPTS.map(s => ({ id: s.id, label: s.label, color: '', n: state.families.filter(f => f.scripts.indexOf(s.id) !== -1).length })).sort(byLabel);
   if (kind === 'foundries') return foundryList().map(([name, n]) => ({ id: name, label: name, n: n })).sort(byLabel);
   if (kind === 'tags') {
-    return tagList().map(([name, n]) => ({ id: name, label: name, n: n, color: '#8ab4f8' })).sort(byLabel);
+    return tagList().map(([name, n]) => ({ id: name, label: name, n: n, color: '' })).sort(byLabel);
   }
-  if (kind === 'colls') return state.collections.map(c => ({ id: c.id, label: c.name, n: c.keys.length, color: '#b39ddb' })).sort(byLabel);
+  if (kind === 'colls') return state.collections.map(c => ({ id: c.id, label: c.name, n: c.keys.length, color: '' })).sort(byLabel);
   return [];
 }
 /* every filter that holds named things can make one right there: collections, tags, categories */
