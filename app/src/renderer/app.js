@@ -679,8 +679,11 @@ function metaHTML(f) {
   tg.slice(0, 2).forEach(t => out.push('<span class="chip tag' + (excludedIn('tags', t) ? ' ex' : '') + '" data-tag="' + esc(t) + '" title="' + (excludedIn('tags', t) ? 'מוחרג, קליק ימני לביטול' : 'קליק ימני להחרגה') + '">' + esc(t) + '</span>'));
   if (tg.length > 2) out.push('<span class="chip tag" title="' + esc(tg.slice(2).join(', ')) + '">+' + (tg.length - 2) + '</span>');
   const cl = collsOf(f);
-  cl.slice(0, 1).forEach(c => out.push('<span class="chip coll">' + esc(c.name) + '</span>'));
-  if (cl.length > 1) out.push('<span class="chip coll" title="' + esc(cl.slice(1).map(c => c.name).join(', ')) + '">+' + (cl.length - 1) + '</span>');
+  /* the automatic Adobe collection says the same thing as the source badge beside it, so the
+     row carries one Adobe mark: the badge. other collections still show here */
+  const rowColls = cl.filter(c => !(c.id === 'adobe' || isAdobeName(c.name)));
+  rowColls.slice(0, 1).forEach(c => out.push('<span class="chip coll">' + esc(c.name) + '</span>'));
+  if (rowColls.length > 1) out.push('<span class="chip coll" title="' + esc(rowColls.slice(1).map(c => c.name).join(', ')) + '">+' + (rowColls.length - 1) + '</span>');
   /* fixed badge columns, in a fixed order */
   const fc = faceOf(f);
   const extra = f.scripts.filter(s => s !== 'he' && s !== 'latin');
@@ -1377,7 +1380,7 @@ const ADOBE_COLL_NAME = 'Adobe Fonts';
 function ensureAdobeCollection() {
   if (state.adobeNo) return false;
   const keys = adobeKeys();
-  if (!keys.length) return false;
+  if (!keys.length) return ensureAdobeCollection();
   const coll = adobeCollection(true, ADOBE_COLL_NAME);
   let changed = false;
   keys.forEach(k => { if (coll.keys.indexOf(k) === -1) { coll.keys.push(k); changed = true; } });
@@ -1398,7 +1401,7 @@ function migrateAdobeTag() {
     if (rest.length) state.tagsByFamily[k] = rest; else delete state.tagsByFamily[k];
   }
   state.tagNames = state.tagNames.filter(t => !isAdobeName(t) && t !== ADOBE_TAG);
-  if (!keys.length) return ensureAdobeCollection();
+  if (!keys.length) return false;
   const coll = adobeCollection(true, hitName || 'אדובי');
   keys.forEach(k => { if (coll.keys.indexOf(k) === -1) coll.keys.push(k); });
   return true;
