@@ -178,7 +178,8 @@ a.brandlink{display:flex;align-items:center;gap:12px;text-decoration:none;color:
         var subj=mac?'פונאט · בקשת בודק מק':'פונאט · פנייה מהאתר';
         var NL=String.fromCharCode(10);
         var body=d.message+(d.name?NL+NL+d.name:'')+(d.contact?NL+d.contact:'');
-        a.href='mailto:'+MAILTO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
+        a.href='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(MAILTO)+'&su='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
+        var ad=document.getElementById('cfaltaddr'); if(ad) ad.textContent=MAILTO;
         alt.hidden=false;
       }
     }

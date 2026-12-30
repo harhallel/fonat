@@ -150,7 +150,7 @@ a.brandlink{display:flex;align-items:center;gap:12px;text-decoration:none;color:
         <button id="cfgo" type="submit" style="height:42px;padding:0 22px;background:var(--amber);color:#241c33;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer">שליחה</button>
         <span id="cfmsg" style="font-size:13px;color:var(--ink2)"></span>
       </div>
-      <div id="cfalt" hidden style="margin-top:10px;font-size:13px;color:var(--ink2);line-height:1.6">אם זה ממשיך להיכשל, <a id="cfaltlink" style="color:var(--amber)" href="#">אפשר לשלוח במייל</a></div>
+      <div id="cfalt" hidden style="margin-top:10px;font-size:13px;color:var(--ink2);line-height:1.6">אם זה ממשיך להיכשל, <a id="cfaltlink" target="_blank" rel="noopener" style="color:var(--amber)" href="#">אפשר לשלוח במייל</a> · <span id="cfaltaddr" style="user-select:all;color:var(--ink);direction:ltr;unicode-bidi:embed"></span></div>
     </form>
   </section>
 
@@ -198,7 +198,8 @@ a.brandlink{display:flex;align-items:center;gap:12px;text-decoration:none;color:
         var subj=mac?'פונאט · בקשת בודק מק':'פונאט · פנייה מהאתר';
         var NL=String.fromCharCode(10);
         var body=d.message+(d.name?NL+NL+d.name:'')+(d.contact?NL+d.contact:'');
-        a.href='mailto:'+MAILTO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
+        a.href='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(MAILTO)+'&su='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
+        var ad=document.getElementById('cfaltaddr'); if(ad) ad.textContent=MAILTO;
         alt.hidden=false;
       }
     }
