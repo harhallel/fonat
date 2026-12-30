@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('gopniya', {
   scanFonts: () => ipcRenderer.invoke('fonts:scan'),
   getState: () => ipcRenderer.invoke('state:get'),
   setState: (obj) => ipcRenderer.send('state:set', obj),
+  exportState: (payload) => ipcRenderer.invoke('state:export', payload),
+  importState: () => ipcRenderer.invoke('state:import'),
   info: () => ipcRenderer.invoke('app:info'),
   glyphs: (file, ps) => ipcRenderer.invoke('font:glyphs', file, ps),
   marks: (file, ps) => ipcRenderer.invoke('font:marks', file, ps),

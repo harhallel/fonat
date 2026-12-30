@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, protocol, net, ipcMain, Menu, nativeTheme, screen, shell, clipboard } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, Menu, nativeTheme, screen, shell, clipboard, ClipboardItem, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -366,13 +366,15 @@ function createWindow() {
 /* one clipboard write for a copy that has to keep its font */
 ipcMain.handle('clip:write', async (e, payload) => {
   try {
-    const data = {};
-    if (payload && typeof payload.text === 'string') data.text = payload.text;
-    if (payload && typeof payload.html === 'string') data.html = payload.html;
-    if (payload && typeof payload.rtf === 'string') data.rtf = payload.rtf;
-    if (!data.text && !data.html && !data.rtf) return { ok: false, error: 'empty' };
-    /* electron 45 made the clipboard async: an unawaited write is dropped */
-    await clipboard.write(data);
+    const types = {};
+    if (payload && typeof payload.text === 'string') types['text/plain'] = payload.text;
+    if (payload && typeof payload.html === 'string') types['text/html'] = payload.html;
+    if (payload && typeof payload.rtf === 'string') types['text/rtf'] = payload.rtf;
+    if (!Object.keys(types).length) return { ok: false, error: 'empty' };
+    /* electron 45 moved the clipboard to the web API: one write takes an array of
+       ClipboardItems and a plain object is refused, so the old call never landed and
+       the rich copy (the one that carries the font and the rtf) silently did nothing */
+    await clipboard.write([new ClipboardItem(types)]);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: String((err && err.message) || err) };
@@ -436,6 +438,32 @@ app.whenReady().then(() => {
     return true;
   });
   ipcMain.handle('app:updateReady', () => (updReady ? { version: updReady.version } : null));
+  /* the user's own settings, out to a file they choose and back in again */
+  ipcMain.handle('state:export', async (e, payload) => {
+    try {
+      const stamp = new Date().toISOString().slice(0, 10);
+      const res = await dialog.showSaveDialog(win, {
+        title: 'ייצוא ההגדרות של פונאט',
+        defaultPath: 'fonat-settings-' + stamp + '.json',
+        filters: [{ name: 'Fonat settings', extensions: ['json'] }]
+      });
+      if (!res || res.canceled || !res.filePath) return { ok: false, canceled: true };
+      fs.writeFileSync(res.filePath, JSON.stringify(payload, null, 2), 'utf8');
+      return { ok: true, path: res.filePath };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+  });
+  ipcMain.handle('state:import', async () => {
+    try {
+      const res = await dialog.showOpenDialog(win, {
+        title: 'ייבוא הגדרות אל פונאט',
+        properties: ['openFile'],
+        filters: [{ name: 'Fonat settings', extensions: ['json'] }]
+      });
+      if (!res || res.canceled || !res.filePaths || !res.filePaths[0]) return { ok: false, canceled: true };
+      const raw = fs.readFileSync(res.filePaths[0], 'utf8');
+      return { ok: true, data: JSON.parse(raw), path: res.filePaths[0] };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+  });
   ipcMain.handle('app:openUrl', (e, url) => {
     try {
       const u = new URL(String(url || ''));

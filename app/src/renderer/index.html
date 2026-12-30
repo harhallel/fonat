@@ -143,6 +143,57 @@
   </div>
 </div>
 <div class="toast" id="toast" hidden></div>
+<div class="overlay" id="onboard" hidden>
+  <div class="ov-card" role="dialog" aria-modal="true" aria-labelledby="obTitle">
+    <div class="ov-welcome bg-deep" id="obWelcome">
+      <div class="obw-bg" aria-hidden="true"></div>
+      <div class="obw-inner">
+        <img class="obw-logo" src="assets/logo.png" alt="" aria-hidden="true">
+        <div class="obw-word">ברוכים הבאים ל<span class="obw-y">פונאט</span></div>
+        <div class="obw-slogan">לפנאטים של פונטים</div>
+        <div class="obw-line">כל הגופנים שעל המחשב, עם הטקסט שלך</div>
+      </div>
+      <div class="obw-acts">
+        <button class="btn ghost" id="obwSkip">דלג</button>
+        <button class="btn primary" id="obwNext">לסיור<svg viewBox="7 4 10 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      </div>
+    </div>
+    <div id="obSteps" hidden>
+      <div class="ov-shot"><img id="obImg" alt=""></div>
+      <div class="ov-body">
+        <div class="ov-step" id="obStep"></div>
+        <h2 id="obTitle"></h2>
+        <p id="obText"></p>
+        <p class="ov-hint" id="obHint"></p>
+        <div class="ov-foot">
+          <div class="ov-dots" id="obDots"></div>
+          <div class="ov-acts">
+            <button class="btn ghost" id="obSkip">דלג</button>
+            <button class="btn primary" id="obNext">הבא</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="whatsnew" hidden>
+  <div class="ov-card wn" role="dialog" aria-modal="true" aria-labelledby="wnTitle">
+    <div class="ov-body">
+      <div class="ov-step">עודכן</div>
+      <h2 id="wnTitle"></h2>
+      <ul class="wn-list" id="wnList"></ul>
+      <div class="ov-foot">
+        <div class="ov-dots"></div>
+        <div class="ov-acts">
+          <button class="btn ghost" id="wnLink">לכל השינויים</button>
+          <button class="btn primary" id="wnClose">סגור</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 </body>
 </html>

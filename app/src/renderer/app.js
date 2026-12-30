@@ -60,7 +60,8 @@ const state = {
   favView: false, viewedView: false,
   dir: 'asc',
   preview: PANGS.he, size: 32,
-  favorites: [], customCats: [], ratings: {}, overrides: {}, tagsByFamily: {}, tagNames: [], collections: [], viewed: {},
+  favorites: [], customCats: [], ratings: {}, overrides: {}, tagsByFamily: {}, tagNames: [], collections: [], viewed: {}, exclusions: { cats: [], langs: [], foundries: [], tags: [], colls: [] },
+  foundryByFamily: {}, onboarded: false, seenVersion: '', appVersion: '',
   theme: 'dark',
   compare: [], bulk: false, sel: new Set(),
   loaded: false
@@ -73,7 +74,8 @@ function serialize() {
     preview: state.preview, size: state.size, dir: state.dir, theme: state.theme,
     rateSort: state.rateSort, hideDisliked: state.hideDisliked, knownKeys: state.knownKeys,
     favorites: state.favorites, customCats: state.customCats, ratings: state.ratings, overrides: state.overrides, tags: state.tagsByFamily, tagNames: state.tagNames,
-    collections: state.collections, viewed: state.viewed,
+    collections: state.collections, viewed: state.viewed, exclusions: state.exclusions, foundries: state.foundryByFamily || {},
+    onboarded: state.onboarded, seenVersion: state.seenVersion,
   };
 }
 function applyTheme() {
@@ -114,6 +116,12 @@ function applySaved(s) {
     state.overrides = ov;
   }
   if (s.tags && typeof s.tags === 'object') state.tagsByFamily = s.tags;
+  const EXK = ['cats', 'langs', 'foundries', 'tags', 'colls'];
+  if (s.exclusions && typeof s.exclusions === 'object') {
+    EXK.forEach(k => { if (Array.isArray(s.exclusions[k])) state.exclusions[k] = s.exclusions[k].filter(x => typeof x === 'string'); });
+  } else if (Array.isArray(s.exTags)) {
+    state.exclusions.tags = s.exTags.filter(x => typeof x === 'string');
+  }
   /* the tag list is its own thing: a tag stays available after the last font stops using
      it, so unticking one does not throw the name away. older saves only have the per-font
      map, so their names are lifted into the list on load. */
@@ -123,6 +131,11 @@ function applySaved(s) {
   });
   if (Array.isArray(s.collections)) state.collections = s.collections.filter(c => c && c.id && c.name);
   if (s.viewed && typeof s.viewed === 'object') state.viewed = s.viewed;
+  if (s.foundries && typeof s.foundries === 'object') state.foundryByFamily = s.foundries;
+  /* the tour is gated on one thing only: has this person seen it. anyone upgrading from a
+     version that had no tour gets it once, and can skip it. */
+  if (typeof s.onboarded === 'boolean') state.onboarded = s.onboarded;
+  if (typeof s.seenVersion === 'string') state.seenVersion = s.seenVersion;
 }
 
 /* ---------- helpers ---------- */
@@ -540,6 +553,13 @@ function matches(f) {
   if (state.langs.length) facets.push(pick(state.langs.map(l => f.scripts.indexOf(l) !== -1)));
   if (state.foundries.length) facets.push(pick(state.foundries.map(x => foundryOf(f) === x)));
   if (state.tags.length) { const t = tagsOf(f); facets.push(pick(state.tags.map(x => x === ADOBE_TAG ? f.source === 'adobe' : t.indexOf(x) !== -1))); }
+  /* values switched to exclusion (right click) take their fonts out, whatever the switch says */
+  const ex = state.exclusions || {};
+  if ((ex.cats || []).length) { const fc = catsOf(f); if (ex.cats.some(x => fc.indexOf(x) !== -1)) return false; }
+  if ((ex.langs || []).length && ex.langs.some(x => f.scripts.indexOf(x) !== -1)) return false;
+  if ((ex.foundries || []).length && ex.foundries.some(x => foundryOf(f) === x)) return false;
+  if ((ex.tags || []).length) { const t = tagsOf(f); if (ex.tags.some(x => x === ADOBE_TAG ? f.source === 'adobe' : t.indexOf(x) !== -1)) return false; }
+  if ((ex.colls || []).length) { const c = collsOf(f).map(x => x.id); if (ex.colls.some(x => c.indexOf(x) !== -1)) return false; }
   if (state.colls.length) { const c = collsOf(f).map(x => x.id); facets.push(pick(state.colls.map(x => c.indexOf(x) !== -1))); }
   for (const c of CONTAINS) if (state.contains[c.id] && !hasFeature(f, c.id)) return false;
   if (state.favView) facets.push(isFav(f.key));
@@ -610,7 +630,7 @@ function catChipHTML(f) {
   const cat = list[0];
   const manual = !!state.overrides[f.key];
   const extra = list.length > 1 ? '<span class="cn">+' + (list.length - 1) + '</span>' : '';
-  const all = list.map(id => catLabel(id) + (isGuess(f, id) ? ' (ניחוש)' : '')).join(', ');
+  const all = list.map(id => catLabel(id) + (isGuess(f, id) ? ' (אוטומטי)' : '')).join(', ');
   return '<button class="chip edit' + (manual ? ' manual' : '') + '" data-act="edit" title="' +
     (manual ? 'קטגוריה ידנית' : 'קטגוריה אוטומטית') + ': ' + esc(all) + ' · לחיצה לשינוי קטגוריה, תגיות ואוספים">' +
     '<span class="dot" style="background:' + catColor(cat) + '"></span>' + catLabel(cat) + extra + '</button>';
@@ -650,9 +670,9 @@ function foundryChip(f) {
 function metaHTML(f) {
   const out = [];
   /* variable-width labels sit first, so they never move the badge columns */
-  if (f.source === 'adobe') out.push('<span class="badge src" title="גופן שסופק דרך Adobe Fonts">Adobe</span>');
+  if (f.source === 'adobe') out.push('<span class="badge src" title="גופן מספריית Adobe Fonts">Adobe</span>');
   const tg = tagsOf(f);
-  tg.slice(0, 2).forEach(t => out.push('<span class="chip tag">' + esc(t) + '</span>'));
+  tg.slice(0, 2).forEach(t => out.push('<span class="chip tag' + (excludedIn('tags', t) ? ' ex' : '') + '" data-tag="' + esc(t) + '" title="' + (excludedIn('tags', t) ? 'מוחרג, קליק ימני לביטול' : 'קליק ימני להחרגה') + '">' + esc(t) + '</span>'));
   if (tg.length > 2) out.push('<span class="chip tag" title="' + esc(tg.slice(2).join(', ')) + '">+' + (tg.length - 2) + '</span>');
   const cl = collsOf(f);
   cl.slice(0, 1).forEach(c => out.push('<span class="chip coll">' + esc(c.name) + '</span>'));
@@ -867,7 +887,9 @@ function renderCount() {
   if (state.cats.length) active.push(state.cats.map(catLabel).join(' / '));
   if (state.langs.length) active.push(state.langs.map(l => SCRIPT_LABEL[l]).join(' / '));
   if (state.foundries.length) active.push(state.foundries.join(' / '));
-  if (state.tags.length) active.push('תגיות: ' + state.tags.map(x => x === ADOBE_TAG ? 'Adobe Fonts' : x).join(' / '));
+  if (state.tags.length) active.push('תגיות: ' + state.tags.join(' / '));
+  const exActive = EX_KINDS.reduce((a, k) => a.concat(exList(k).map(x => (k === 'langs' ? SCRIPT_LABEL[x] || x : (k === 'cats' ? catLabel(x) : (k === 'colls' ? ((state.collections.find(c => c.id === x) || {}).name || x) : x))))), []);
+  if (exActive.length) active.push('הכל חוץ מ: ' + exActive.join(' / '));
   if (state.colls.length) active.push('אוספים: ' + state.colls.map(id => (state.collections.find(c => c.id === id) || {}).name || '').join(' / '));
   CONTAINS.forEach(c => { if (state.contains[c.id]) active.push(c.label); });
   if (state.favView) active.push('מועדפים');
@@ -880,6 +902,7 @@ function renderCount() {
   const cf = $('#clearFilters');
   if (cf) cf.onclick = () => {
     state.query = ''; state.cats = []; state.langs = []; state.foundries = []; state.tags = []; state.colls = [];
+  state.exclusions = { cats: [], langs: [], foundries: [], tags: [], colls: [] };
     CONTAINS.forEach(c => { state.contains[c.id] = false; }); state.favView = false; state.viewedView = false;
     $('#q').value = '';
     renderList();
@@ -906,6 +929,7 @@ function syncResetBtn() {
 function resetView() {
   state.query = '';
   state.cats = []; state.langs = []; state.foundries = []; state.tags = []; state.colls = [];
+  state.exclusions = { cats: [], langs: [], foundries: [], tags: [], colls: [] };
   CONTAINS.forEach(c => { state.contains[c.id] = false; });
   state.anyMode = false;
   state.rateSort = false; state.hideDisliked = false;
@@ -940,7 +964,10 @@ function renderPills() {
   set('#tFav', state.favView, state.families.filter(f => state.ratings[f.key] === 1).length);
   set('#tRate', state.rateSort || state.hideDisliked, 0);
   set('#tViewed', state.viewedView, 0);
-  const facetsOn = [state.cats, state.langs, state.foundries, state.tags, state.colls].filter(a => a.length).length +
+  /* the switch acts on selections, not on filter groups: two categories chosen inside one
+     filter are two filters too, and the switch has to reach them */
+  const facetsOn = state.cats.length + state.langs.length + state.foundries.length +
+    state.tags.length + state.colls.length + EX_KINDS.reduce((n, k) => n + exList(k).length, 0) +
     containsCount() + (state.favView ? 1 : 0) + (state.viewedView ? 1 : 0);
   const mode = $('#tMode');
   /* the switch stays on screen so it can be found; it only acts once two filters are on */
@@ -1085,6 +1112,24 @@ function foundryPop(anchor, key) {
 function toggleIn(arr, v) {
   const i = arr.indexOf(v);
   if (i === -1) arr.push(v); else arr.splice(i, 1);
+}
+/* any filter that picks values can also exclude one: everything except it. right click on
+   the value, right click again to bring it back. an exclusion is a filter of its own, so it
+   takes fonts out whatever the and/or switch says. */
+const EX_KINDS = ['cats', 'langs', 'foundries', 'tags', 'colls'];
+const exList = (kind) => (state.exclusions && Array.isArray(state.exclusions[kind])) ? state.exclusions[kind] : [];
+const excludedIn = (kind, v) => exList(kind).indexOf(v) !== -1;
+function toggleEx(kind, v) {
+  if (!v || EX_KINDS.indexOf(kind) === -1) return;
+  if (!state.exclusions) state.exclusions = { cats: [], langs: [], foundries: [], tags: [], colls: [] };
+  const arr = state.exclusions[kind] || (state.exclusions[kind] = []);
+  const i = arr.indexOf(v);
+  if (i === -1) {
+    arr.push(v);
+    const j = state[kind].indexOf(v);
+    if (j !== -1) state[kind].splice(j, 1);
+  } else arr.splice(i, 1);
+  scheduleSave(); renderList(); renderPills();
 }
 function editPop(anchor, keys) {
   const multi = keys.length > 1;
@@ -1297,24 +1342,60 @@ function ratePop(anchor) {
 /* every dropdown reads alphabetically: Hebrew names in Hebrew order first,
    then Latin names A to Z. The count stays beside each name. */
 const byLabel = (a, b) => String(a.label).localeCompare(String(b.label), 'he', { numeric: true, sensitivity: 'base' });
+/* Adobe fonts are a source, not a tag the user writes: they live in one collection, and a
+   tag named אדובי from an older profile moves its fonts here and goes away */
+const ADOBE_NAMES = ['אדובי', 'adobe', 'adobe fonts', 'adobe fonts '];
+const isAdobeName = (t) => ADOBE_NAMES.indexOf(String(t || '').trim().toLowerCase()) !== -1;
+function adobeKeys() { return state.families.filter(f => f.source === 'adobe').map(f => f.key); }
+function adobeCollection(create, name) {
+  let coll = state.collections.find(c => c.id === 'adobe' || isAdobeName(c.name));
+  if (!coll && create) { coll = { id: 'adobe', name: name || 'אדובי', keys: [] }; state.collections.push(coll); }
+  return coll;
+}
+function ensureAdobeCollection() {
+  const keys = adobeKeys();
+  if (!keys.length) return false;
+  const coll = adobeCollection(true);
+  let changed = false;
+  keys.forEach(k => { if (coll.keys.indexOf(k) === -1) { coll.keys.push(k); changed = true; } });
+  return changed;
+}
+/* a tag named Adobe or אדובי from an older profile becomes the collection, under the name
+   the user gave it, with exactly its fonts, and the tag goes away */
+function migrateAdobeTag() {
+  const keys = [];
+  let hitName = '';
+  for (const k in state.tagsByFamily) {
+    const arr = state.tagsByFamily[k] || [];
+    const hit = arr.filter(t => isAdobeName(t) || t === ADOBE_TAG);
+    if (!hit.length) continue;
+    if (!hitName && hit[0] !== ADOBE_TAG) hitName = hit[0];
+    keys.push(k);
+    const rest = arr.filter(t => hit.indexOf(t) === -1);
+    if (rest.length) state.tagsByFamily[k] = rest; else delete state.tagsByFamily[k];
+  }
+  state.tagNames = state.tagNames.filter(t => !isAdobeName(t) && t !== ADOBE_TAG);
+  if (!keys.length) return ensureAdobeCollection();
+  const coll = adobeCollection(true, hitName || 'אדובי');
+  keys.forEach(k => { if (coll.keys.indexOf(k) === -1) coll.keys.push(k); });
+  return true;
+}
 function facetItems(kind) {
   if (kind === 'cats') return allCats().map(c => ({ id: c.id, label: c.label, color: c.color, n: catCount(c.id) })).sort(byLabel);
   if (kind === 'langs') return SCRIPTS.map(s => ({ id: s.id, label: s.label, color: '#8ab4f8', n: state.families.filter(f => f.scripts.indexOf(s.id) !== -1).length })).sort(byLabel);
   if (kind === 'foundries') return foundryList().map(([name, n]) => ({ id: name, label: name, n: n })).sort(byLabel);
   if (kind === 'tags') {
-    const items = tagList().map(([name, n]) => ({ id: name, label: name, n: n, color: '#8ab4f8' }));
-    /* Adobe fonts are a source, not a tag the user writes, so they ride in the tag list */
-    const ac = adobeCount();
-    if (ac) items.push({ id: ADOBE_TAG, label: 'Adobe Fonts', n: ac, color: '#a9a2f5' });
-    return items.sort(byLabel);
+    return tagList().map(([name, n]) => ({ id: name, label: name, n: n, color: '#8ab4f8' })).sort(byLabel);
   }
   if (kind === 'colls') return state.collections.map(c => ({ id: c.id, label: c.name, n: c.keys.length, color: '#b39ddb' })).sort(byLabel);
   return [];
 }
+/* every filter that holds named things can make one right there: collections, tags, categories */
+const NEW_LABEL = { colls: 'שם אוסף חדש + Enter', tags: 'תגית חדשה + Enter', cats: 'קטגוריה חדשה + Enter' };
 function facetPop(anchor, kind) {
   openPop(anchor, el => {
     let q = '';
-    const itemHTML = (it, cur) => '<button class="pop-item ' + (cur.indexOf(it.id) !== -1 ? 'on' : '') + '" data-id="' + esc(it.id) + '">' +
+    const itemHTML = (it, cur) => '<button class="pop-item ' + (cur.indexOf(it.id) !== -1 ? 'on' : '') + (EX_KINDS.indexOf(kind) !== -1 && excludedIn(kind, it.id) ? ' ex' : '') + '" data-id="' + esc(it.id) + '">' +
       '<span class="box">' + (cur.indexOf(it.id) !== -1 ? CHECK : '') + '</span>' +
       (it.color ? '<span class="dot" style="background:' + it.color + '"></span>' : '') +
       '<span style="overflow:hidden;text-overflow:ellipsis">' + esc(it.label) + '</span>' +
@@ -1336,7 +1417,7 @@ function facetPop(anchor, kind) {
       el.innerHTML = '<div class="pop-h">' + FACETS[kind].title + '</div>' +
         '<div class="pop-sw"><input class="pop-search" type="search" placeholder="חיפוש ברשימה" aria-label="חיפוש ברשימה" autocomplete="off" spellcheck="false"></div>' +
         '<div class="pop-list"></div>' +
-        (kind === 'colls' ? '<div class="pop-sep"></div><input class="pop-input" id="collNew" placeholder="שם אוסף חדש + Enter">' : '') +
+        (NEW_LABEL[kind] ? '<div class="pop-sep"></div><input class="pop-input" id="popNew" placeholder="' + NEW_LABEL[kind] + '">' : '') +
         '<div class="pop-sep"></div><div class="pop-row"><button class="btn sm" data-clear>ניקוי</button></div>';
       const s = el.querySelector('.pop-search');
       if (s) s.value = q;
@@ -1360,17 +1441,36 @@ function facetPop(anchor, kind) {
       toggleIn(state[kind], item.getAttribute('data-id'));
       draw(); renderList();
     });
+    el.addEventListener('contextmenu', ev => {
+      if (EX_KINDS.indexOf(kind) === -1) return;
+      const item = ev.target.closest('[data-id]');
+      if (!item) return;
+      ev.preventDefault();
+      toggleEx(kind, item.getAttribute('data-id'));
+      draw();
+    });
     el.addEventListener('keydown', ev => {
-      if (ev.key !== 'Enter' || !ev.target.closest('#collNew')) return;
+      if (ev.key !== 'Enter' || !ev.target.closest('#popNew')) return;
       const name = ev.target.value.trim();
       if (!name) return;
-      const coll = { id: 'c' + Date.now().toString(36), name: name, keys: [] };
-      state.collections.push(coll);
-      scheduleSave(); draw(); renderPills();
-      toast('נוצר האוסף "' + name + '"');
+      if (kind === 'colls') {
+        const coll = { id: 'c' + Date.now().toString(36), name: name, keys: [] };
+        state.collections.push(coll);
+        toast('נוצר האוסף "' + name + '"');
+      } else if (kind === 'tags') {
+        if (state.tagNames.indexOf(name) === -1) state.tagNames.push(name);
+        if (state.tags.indexOf(name) === -1) state.tags.push(name);
+        toast('נוצרה התגית "' + name + '"');
+      } else if (kind === 'cats') {
+        const id = 'u' + Date.now().toString(36);
+        state.customCats.push({ id: id, label: name, color: '#8ab4f8' });
+        if (state.cats.indexOf(id) === -1) state.cats.push(id);
+        toast('נוצרה הקטגוריה "' + name + '"');
+      }
+      scheduleSave(); draw(); renderList(); renderPills();
     });
   });
-  const inp = popEl && popEl.querySelector('#collNew');
+  const inp = popEl && popEl.querySelector('#popNew');
   if (inp) setTimeout(() => inp.focus(), 30);
 }
 
@@ -1452,6 +1552,12 @@ function wire() {
   $('#tRate').addEventListener('click', e => ratePop(e.currentTarget));
   $('#tFav').addEventListener('click', () => { state.favView = !state.favView; renderList(); });
   $('#tViewed').addEventListener('click', () => { state.viewedView = !state.viewedView; renderList(); });
+  $('#list').addEventListener('contextmenu', e => {
+    const chip = e.target.closest('.chip.tag[data-tag]');
+    if (!chip) return;
+    e.preventDefault();
+    toggleEx('tags', chip.getAttribute('data-tag'));
+  });
   $('#tMode').addEventListener('click', e => {
     const b = e.target.closest('button[data-mode]');
     if (!b) return;
@@ -1469,6 +1575,7 @@ function wire() {
   if (rv) rv.addEventListener('click', resetView);
   wireGlyphScreen();
   wirePanel();
+  wireIntro();
   $('#themeToggle').addEventListener('click', toggleTheme);
   const gt = $('#gTheme');
   if (gt) gt.addEventListener('click', toggleTheme);
@@ -1643,6 +1750,218 @@ function applySize() {
   syncResetBtn();
 }
 
+
+/* ---------- first run and what's new ----------
+   The onboarding screens are the app's own screenshots: real ones, taken from the app
+   itself, so nothing here is a mock-up. WHATS_NEW is the only thing to edit per release:
+   three lines and a link, keyed by the version they belong to. */
+const ONBOARD = [
+  /* the welcome screen is drawn by the markup itself: no step number, no bottom strip */
+  { welcome: true },
+  { img: 'assets/onboard-2.jpg', title: 'סינון שמתאים לעבודה',
+    text: 'מסננים לפי קטגוריה, שפה וחברת פונטים. אפשר לשלב כמה מסננים ביחד: "וגם" מציג רק גופן שעונה על כולם, "או" מציג כל גופן שעונה על אחד מהם.',
+    hints: ['כפתור "איפוס תצוגה" מחזיר את המיון, הסינון והטקסט לברירת המחדל.',
+      'תפריט הניהול נפתח מהכפתור עם שלושת הקווים, מימין לחיפוש.'] },
+  { img: 'assets/onboard-3.jpg', title: 'קטגוריות, תגיות ואוספים',
+    text: 'לחיצה על הקטגוריה שליד הגופן קובעת לאיזה שימוש הוא מתאים.',
+    hint: 'בחירה מרובה מתייגת או מסמנת קטגוריה להרבה גופנים בבת אחת.' },
+  { img: 'assets/onboard-4.jpg', title: 'מסך הגליפים',
+    text: 'כל תו שיש בגופן, עם החלופות והסוואשים שלו.',
+    hint: 'לחיצה על תו פותחת הגדלה והעתקה, ואפשר להעתיק גם אותיות חלופיות שיש להן תו משלהן' }
+];
+
+const WHATS_NEW = {
+  '0.8.0': {
+    title: 'מה חדש ב־0.8.0',
+    items: [
+      'סיור קצר בפעם הראשונה: סינון, קטגוריות ותגיות, ומסך הגליפים.',
+      'החלון הזה: שלושה שינויים בולטים אחרי כל עדכון, עם קישור לכל הרשימה.',
+      'ייצוא וייבוא של ההגדרות שלכם לקובץ, כדי להעביר אותן למחשב אחר.'
+    ],
+    url: 'https://harhallel.github.io/fonat/versions.html'
+  }
+};
+
+function vnum(v) { return String(v || '').split('.').map(n => parseInt(n, 10) || 0); }
+function vcmp(a, b) {
+  const x = vnum(a), y = vnum(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+/* the notes for this version, or the newest set that is not newer than it */
+function notesFor(ver) {
+  if (WHATS_NEW[ver]) return WHATS_NEW[ver];
+  const older = Object.keys(WHATS_NEW).filter(k => vcmp(k, ver) <= 0).sort(vcmp);
+  return older.length ? WHATS_NEW[older[older.length - 1]] : null;
+}
+
+let obStep = 0;
+function renderObStep() {
+  const st = ONBOARD[obStep];
+  /* screen 0 is the welcome: it fills the card and has no step counter and no bottom strip */
+  const isWelcome = !!st.welcome;
+  const w = $('#obWelcome'), steps = $('#obSteps');
+  if (w) w.hidden = !isWelcome;
+  if (steps) steps.hidden = isWelcome;
+  if (isWelcome) return;
+  const img = $('#obImg');
+  if (img) { img.src = st.img; img.alt = st.title; }
+  /* numbering starts at the filters screen: 1 of 3 */
+  $('#obStep').textContent = 'ברוכים הבאים לפונאט · ' + obStep + ' מתוך ' + (ONBOARD.length - 1);
+  $('#obTitle').textContent = st.title;
+  $('#obText').textContent = st.text;
+  const hints = st.hints || (st.hint ? [st.hint] : []);
+  $('#obHint').innerHTML = hints.map(esc).join('<br>');
+  $('#obDots').innerHTML = ONBOARD.slice(1).map((_, i) => '<span class="ov-dot' + (i === obStep - 1 ? ' on' : '') + '"></span>').join('');
+  $('#obNext').textContent = obStep === ONBOARD.length - 1 ? 'מתחילים' : 'הבא';
+}
+function showOnboard() {
+  const ov = $('#onboard');
+  if (!ov) return;
+  obStep = 0;
+  ov.hidden = false;
+  renderObStep();
+}
+function closeOnboard() { const ov = $('#onboard'); if (ov) ov.hidden = true; }
+
+function showWhatsNew(ver) {
+  const note = notesFor(ver);
+  const ov = $('#whatsnew');
+  if (!note || !ov) return;
+  $('#wnTitle').textContent = note.title || ('מה חדש ב־' + ver);
+  $('#wnList').innerHTML = (note.items || []).slice(0, 3).map(t => '<li>' + esc(t) + '</li>').join('');
+  const link = $('#wnLink');
+  link.hidden = !note.url;
+  link.onclick = () => { if (note.url) window.gopniya.openUrl(note.url); };
+  ov.hidden = false;
+}
+function closeWhatsNew() { const ov = $('#whatsnew'); if (ov) ov.hidden = true; }
+
+/* runs once the list is on screen: the tour first, then the release notes */
+function introAfterBoot() {
+  if (!state.onboarded) {
+    state.onboarded = true;
+    state.seenVersion = state.appVersion || '';
+    scheduleSave();
+    showOnboard();
+    return;
+  }
+  const v = state.appVersion;
+  if (v && state.seenVersion !== v) {
+    state.seenVersion = v;
+    scheduleSave();
+    showWhatsNew(v);
+  }
+}
+
+/* ---------- the settings file: export and import ----------
+   the same payload the sync work needs: everything the user made, keyed by family, and
+   nothing about this machine. records for fonts that are not installed here are kept and
+   simply wait until that font appears. */
+function settingsPayload() {
+  return {
+    app: 'fonat',
+    kind: 'settings',
+    format: 1,
+    exported: new Date().toISOString(),
+    version: state.appVersion || '',
+    data: {
+      favorites: state.favorites,
+      customCats: state.customCats,
+      ratings: state.ratings,
+      overrides: state.overrides,
+      tags: state.tagsByFamily,
+      tagNames: state.tagNames,
+      collections: state.collections,
+      foundries: state.foundryByFamily || {}
+    }
+  };
+}
+function applySettings(pack) {
+  const d = pack && pack.kind === 'settings' && pack.data;
+  if (!d || typeof d !== 'object') return { ok: false };
+  const here = new Set(state.byKey.keys());
+  let touched = 0, dormant = 0;
+  const touch = (k) => { touched++; if (!here.has(k)) dormant++; };
+  if (!state.foundryByFamily) state.foundryByFamily = {};
+  if (Array.isArray(d.favorites)) d.favorites.forEach(k => {
+    if (typeof k === 'string' && state.favorites.indexOf(k) === -1) state.favorites.push(k);
+  });
+  if (Array.isArray(d.customCats)) d.customCats.forEach(c => {
+    if (!c || !c.id || !c.label || MERGED_CATS[c.id]) return;
+    if (!state.customCats.some(x => x.id === c.id)) state.customCats.push({ id: c.id, label: c.label, color: c.color });
+  });
+  if (d.ratings && typeof d.ratings === 'object') for (const k in d.ratings) { state.ratings[k] = d.ratings[k]; touch(k); }
+  if (d.overrides && typeof d.overrides === 'object') for (const k in d.overrides) {
+    const v = cleanCats((d.overrides[k] || []).slice());
+    if (v.length) { state.overrides[k] = v; touch(k); }
+  }
+  if (d.tags && typeof d.tags === 'object') for (const k in d.tags) {
+    const arr = state.tagsByFamily[k] || (state.tagsByFamily[k] = []);
+    (d.tags[k] || []).forEach(t => {
+      if (typeof t !== 'string') return;
+      if (arr.indexOf(t) === -1) arr.push(t);
+      if (state.tagNames.indexOf(t) === -1) state.tagNames.push(t);
+    });
+    touch(k);
+  }
+  if (Array.isArray(d.tagNames)) d.tagNames.forEach(t => {
+    if (typeof t === 'string' && state.tagNames.indexOf(t) === -1) state.tagNames.push(t);
+  });
+  if (d.foundries && typeof d.foundries === 'object') for (const k in d.foundries) {
+    if (d.foundries[k]) { state.foundryByFamily[k] = d.foundries[k]; touch(k); }
+  }
+  if (Array.isArray(d.collections)) d.collections.forEach(c => {
+    if (!c || !c.id || !c.name) return;
+    let cur = state.collections.find(x => x.id === c.id);
+    if (!cur) { cur = { id: c.id, name: c.name, keys: [] }; state.collections.push(cur); }
+    (c.keys || []).forEach(k => { if (cur.keys.indexOf(k) === -1) cur.keys.push(k); });
+  });
+  rebuildCatIndex();
+  return { ok: true, touched, dormant };
+}
+async function exportSettings() {
+  try {
+    const res = await window.gopniya.exportState(settingsPayload());
+    if (res && res.ok) toast('ההגדרות נשמרו לקובץ');
+    else if (!(res && res.canceled)) toast('הייצוא לא הצליח');
+  } catch (e) { toast('הייצוא לא הצליח'); }
+}
+async function importSettings() {
+  try {
+    const res = await window.gopniya.importState();
+    if (!res || !res.ok) {
+      if (!(res && res.canceled)) toast(res && res.error ? 'הייבוא לא הצליח' : 'הקובץ אינו קובץ הגדרות של פונאט');
+      return;
+    }
+    const out = applySettings(res.data);
+    if (!out.ok) { toast('הקובץ אינו קובץ הגדרות של פונאט'); return; }
+    scheduleSave();
+    renderList(); renderPills(); renderCount(); renderPanel();
+    toast('יובאו הגדרות של ' + out.touched + ' גופנים' + (out.dormant ? ' · ' + out.dormant + ' מהם לא מותקנים כאן' : ''));
+  } catch (e) { toast('הייבוא לא הצליח'); }
+}
+
+function wireIntro() {
+  const ob = $('#onboard');
+  if (!ob) return;
+  $('#obNext').addEventListener('click', () => {
+    if (obStep < ONBOARD.length - 1) { obStep++; renderObStep(); } else closeOnboard();
+  });
+  $('#obSkip').addEventListener('click', closeOnboard);
+  $('#obwSkip').addEventListener('click', closeOnboard);
+  $('#obwNext').addEventListener('click', () => { obStep = 1; renderObStep(); });
+  $('#wnClose').addEventListener('click', closeWhatsNew);
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('#onboard').hidden) closeOnboard();
+    else if (!$('#whatsnew').hidden) closeWhatsNew();
+  });
+}
+
 /* ---------- boot ---------- */
 async function refresh() {
   $('#boot').hidden = false;
@@ -1668,6 +1987,9 @@ async function refresh() {
   $('#boot').hidden = true;
   detectNewFonts();
   renderList();
+  /* the list is on screen: the first-run tour, or the notes for this version. it comes
+     before the ink check below, which can take a few seconds on a big library */
+  introAfterBoot();
   /* the badges and the "contains" filters are corrected once the real ink is checked */
   verifyMarks();
 }
@@ -1676,11 +1998,12 @@ async function boot() {
     const info = await window.gopniya.info();
     if (info && info.platform === 'win32') document.body.classList.add('win');
     const bv = document.querySelector('.brand-ver');
-    if (bv && info && info.version) bv.textContent = info.version;
+    if (info && info.version) { bv && (bv.textContent = info.version); state.appVersion = info.version; }
   } catch (e) {}
   try {
     const saved = await window.gopniya.getState();
     applySaved(saved);
+    if (migrateAdobeTag()) scheduleSave();
   } catch (e) {}
   $('#previewText').value = state.preview;
   applySize();
@@ -1810,7 +2133,7 @@ const FEATURE_LABELS = {
   liga: 'ליגטורות סטנדרטיות', dlig: 'ליגטורות משניות', calt: 'חלופות קונטקסטואליות', salt: 'חלופות סטיליסטיות',
   swsh: 'חלופות סוואש', cswh: 'סוואש קונטקסטואלי', jalt: 'חלופות יישור', titl: 'חלופות כותרת'
 };
-for (let i = 1; i <= 20; i++) FEATURE_LABELS['ss' + (i < 10 ? '0' + i : i)] = 'סט סטיליסטי ' + i;
+for (let i = 1; i <= 20; i++) FEATURE_LABELS['ss' + (i < 10 ? '0' + i : i)] = 'סט סטייליסטי ' + i;
 function featLabel(tag) {
   if (FEATURE_LABELS[tag]) return FEATURE_LABELS[tag];
   if (/^cv\d\d$/.test(tag)) return 'וריאציית תו ' + Number(tag.slice(2));
@@ -1818,7 +2141,7 @@ function featLabel(tag) {
 }
 /* how a person switches the alternate on, and a short label for the cell */
 function featureHow(tag) {
-  if (/^ss\d\d$/.test(tag)) return 'סט סטיליסטי ' + Number(tag.slice(2)) + ' (OpenType)';
+  if (/^ss\d\d$/.test(tag)) return 'סט סטייליסטי ' + Number(tag.slice(2)) + ' (OpenType)';
   if (tag === 'swsh') return 'סוואש (OpenType)';
   if (tag === 'cswh') return 'סוואש קונטקסטואלי (OpenType)';
   if (tag === 'salt') return 'חלופה סטיליסטית (OpenType)';
@@ -1834,10 +2157,10 @@ function featureHow(tag) {
    ligatures, and nothing else, so a swash or a justification alternate cannot be
    turned on there and the person needs a program with real OpenType control. */
 function wordHow(tag) {
-  if (/^ss\d\d$/.test(tag)) return 'אפשר להדליק את זה ב-Word מחלון הגופן, לשונית מתקדם (סטים סטיליסטיים)';
+  if (/^ss\d\d$/.test(tag)) return 'אפשר להדליק את זה ב־Word מחלון הגופן, לשונית מתקדם (סטים סטיליסטיים)';
   if (tag === 'liga' || tag === 'dlig' || tag === 'calt') return 'Word מדליק את זה לבד או דרך אפשרויות הליגטורות בחלון הגופן';
-  if (tag === 'jalt') return 'זה נכנס לפעולה כשהמלה נמתחת ליישור, ואין מתג לזה ב-Word';
-  return 'אין מתג לזה ב-Word; זה עובד בתוכנה עם שליטה ב-OpenType (אינדיזיין, אילוסטרייטור, דפדפן)';
+  if (tag === 'jalt') return 'זה נכנס לפעולה כשהמילה נמתחת ליישור, ואין מתג לזה ב־Word';
+  return 'אין מתג לזה ב־Word; זה עובד בתוכנה עם שליטה ב־OpenType (אינדיזיין, אילוסטרייטור, דפדפן)';
 }
 function featureShort(tag) {
   if (/^ss\d\d$/.test(tag)) return 'סט ' + Number(tag.slice(2));
@@ -2073,15 +2396,15 @@ function copyText(t, family, feature) {
   const done = () => toast('הועתק');
   if (family) {
     const payload = copyRichPayload(t, family, feature);
-    copyRichWrite(payload).then(ok => {
+    /* the main process goes first: it is the only side that can put rtf on the clipboard
+       as well, and rtf is what makes Word and Pages keep the face. the web clipboard can
+       carry plain text and html only. */
+    const viaMain = window.gopniya && window.gopniya.copyRich
+      ? window.gopniya.copyRich(payload).then(r => !!(r && r.ok)).catch(() => false)
+      : Promise.resolve(false);
+    viaMain.then(ok => {
       if (ok) { done(); return; }
-      if (window.gopniya && window.gopniya.copyRich) {
-        window.gopniya.copyRich(payload).then(r => {
-          if (r && r.ok) done(); else fallbackCopy(t, done);
-        }).catch(() => fallbackCopy(t, done));
-        return;
-      }
-      fallbackCopy(t, done);
+      copyRichWrite(payload).then(web => { if (web) done(); else fallbackCopy(t, done); });
     });
     return;
   }
@@ -2177,16 +2500,20 @@ function toggleFilter(kind, value) {
 function renderPanel() {
   const el = $('#sidePanel');
   if (!el || el.hidden) return;
-  const cats = allCats().map(c => ({ id: c.id, label: c.label, color: c.color, n: catCount(c.id), on: state.cats.indexOf(c.id) !== -1 }));
+  const customIds = new Set(state.customCats.map(c => c.id));
+  const cats = allCats().map(c => ({ id: c.id, label: c.label, color: c.color, n: catCount(c.id), on: state.cats.indexOf(c.id) !== -1, del: customIds.has(c.id) }));
   const tags = tagList().map(([name, n]) => ({ id: name, label: name, n, on: state.tags.indexOf(name) !== -1 }));
   const colls = state.collections.map(c => ({ id: c.id, label: c.name, n: collCount(c.id), on: state.colls.indexOf(c.id) !== -1 }));
 
   const section = (title, rows, kind, addLabel) => {
     let h = '<div class="psec"><h4>' + title + '</h4>';
     h += rows.length ? rows.map(r =>
-      '<button class="prow' + (r.on ? ' on' : '') + '" data-pkind="' + kind + '" data-pval="' + esc(r.id) + '">' +
-        (r.color ? '<span class="dot" style="background:' + r.color + '"></span>' : '') +
-        '<span class="plabel">' + esc(r.label) + '</span><span class="pn">' + r.n + '</span></button>').join('')
+      '<div class="prowline">' +
+        '<button class="prow' + (r.on ? ' on' : '') + '" data-pkind="' + kind + '" data-pval="' + esc(r.id) + '">' +
+          (r.color ? '<span class="dot" style="background:' + r.color + '"></span>' : '') +
+          '<span class="plabel">' + esc(r.label) + '</span><span class="pn">' + r.n + '</span></button>' +
+        (r.del === false ? '' : '<button class="pdel" data-pdel="' + kind + '" data-pdelval="' + esc(r.id) + '" title="מחיקה" aria-label="מחיקת ' + esc(r.label) + '">×</button>') +
+      '</div>').join('')
       : '<div class="pempty">אין עדיין</div>';
     if (addLabel) h += '<input class="pop-input padd" data-padd="' + kind + '" placeholder="' + addLabel + '">';
     h += '</div>';
@@ -2199,6 +2526,16 @@ function renderPanel() {
       section('קטגוריות', cats, 'cats', 'קטגוריה חדשה + Enter') +
       section('תגיות', tags, 'tags', 'תגית חדשה + Enter') +
       section('אוספים', colls, 'colls', 'אוסף חדש + Enter') +
+      '<div class="psec pfoot">' +
+        '<h4>ההגדרות שלי</h4>' +
+        '<div class="pacts">' +
+          '<button class="btn sm" id="expState">ייצוא לקובץ</button>' +
+          '<button class="btn sm" id="impState">ייבוא מקובץ</button>' +
+        '</div>' +
+        '<button class="plink" id="replayTour">הצג סיור</button>' +
+        '<button class="plink" id="contactBtn">משהו לא עובד? כתבו לנו</button>' +
+        '<div class="pnote">ההגדרות נשמרות במחשב הזה בלבד. אפשר להעביר אותן למחשב אחר בקובץ.</div>' +
+      '</div>' +
     '</div>';
 }
 
@@ -2228,10 +2565,8 @@ function addPanelValue(kind, value) {
     rebuildCatIndex();
     scheduleSave();
   } else if (kind === 'tags') {
-    if (tagList().some(([n]) => n === v)) return;
-    state.tags.push(v);
-    renderPills();
-    renderList();
+    if (state.tagNames.indexOf(v) === -1) state.tagNames.push(v);
+    scheduleSave();
   } else if (kind === 'colls') {
     state.collections.push({ id: 'c' + Date.now().toString(36), name: v, keys: [] });
     scheduleSave();
@@ -2239,6 +2574,43 @@ function addPanelValue(kind, value) {
   renderPanel();
 }
 
+function deletePanelValue(kind, id) {
+  if (!kind || !id) return;
+  if (kind === 'cats') {
+    const i = state.customCats.findIndex(c => c.id === id);
+    if (i === -1) return;
+    const label = state.customCats[i].label;
+    state.customCats.splice(i, 1);
+    state.cats = state.cats.filter(x => x !== id);
+    if (state.exclusions) state.exclusions.cats = (state.exclusions.cats || []).filter(x => x !== id);
+    for (const k in state.overrides) {
+      const v = cleanCats(state.overrides[k]);
+      if (!Array.isArray(v)) continue;
+      const rest = v.filter(x => x !== id);
+      if (rest.length) state.overrides[k] = rest; else delete state.overrides[k];
+    }
+    rebuildCatIndex();
+    toast('הקטגוריה "' + label + '" נמחקה');
+  } else if (kind === 'tags') {
+    state.tagNames = state.tagNames.filter(t => t !== id);
+    for (const k in state.tagsByFamily) {
+      const arr = (state.tagsByFamily[k] || []).filter(t => t !== id);
+      if (arr.length) state.tagsByFamily[k] = arr; else delete state.tagsByFamily[k];
+    }
+    state.tags = state.tags.filter(t => t !== id);
+    if (state.exclusions) state.exclusions.tags = (state.exclusions.tags || []).filter(t => t !== id);
+    toast('התגית "' + id + '" נמחקה');
+  } else if (kind === 'colls') {
+    const i = state.collections.findIndex(c => c.id === id);
+    if (i === -1) return;
+    const name = state.collections[i].name;
+    state.collections.splice(i, 1);
+    state.colls = state.colls.filter(x => x !== id);
+    if (state.exclusions) state.exclusions.colls = (state.exclusions.colls || []).filter(x => x !== id);
+    toast('האוסף "' + name + '" נמחק');
+  }
+  scheduleSave(); renderPanel(); renderPills(); renderList();
+}
 function wirePanel() {
   const btn = $('#panelBtn');
   if (!btn) return;
@@ -2248,6 +2620,23 @@ function wirePanel() {
   });
   $('#sidePanel').addEventListener('click', e => {
     if (e.target.closest('#panelClose')) { closePanel(); return; }
+    if (e.target.closest('#expState')) { exportSettings(); return; }
+    if (e.target.closest('#replayTour')) { closePanel(); showOnboard(); return; }
+    if (e.target.closest('#impState')) { importSettings(); return; }
+    if (e.target.closest('#contactBtn')) { window.gopniya.openUrl('https://harhallel.github.io/fonat/contact.html'); return; }
+    const del = e.target.closest('[data-pdel]');
+    if (del) {
+      if (del.classList.contains('arm')) {
+        deletePanelValue(del.getAttribute('data-pdel'), del.getAttribute('data-pdelval'));
+        return;
+      }
+      const side = del.closest('#sidePanel');
+      side.querySelectorAll('.pdel.arm').forEach(b => { b.classList.remove('arm'); b.textContent = '×'; });
+      del.classList.add('arm'); del.textContent = 'למחוק?';
+      clearTimeout(window.__pdelTimer);
+      window.__pdelTimer = setTimeout(() => { del.classList.remove('arm'); del.textContent = '×'; }, 3200);
+      return;
+    }
     const row = e.target.closest('[data-pkind]');
     if (row) { toggleFilter(row.getAttribute('data-pkind'), row.getAttribute('data-pval')); return; }
   });

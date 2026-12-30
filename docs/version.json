@@ -1,12 +1,12 @@
 {
-  "version": "0.7.0",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.7.0.exe",
+  "version": "0.8.0",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.8.0.exe",
   "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
-  "size": 159265233,
-  "sha256": "e9eb6c4071c4fd2aa2124cee0353ffa8e06da39a4450a7d44e1aa7d4cad96490",
-  "zipSize": 159948095,
-  "zipSha256": "c299c7db886db83feb05258cee69929d9c2f5051617bb4ef9529d9a2772321c6",
+  "size": 159505223,
+  "sha256": "c39ef23ad5dd4860e8ffdaf55287d2b34646739fac58f4e72ee5f04705b35af9",
+  "zipSize": 159466659,
+  "zipSha256": "51d17af63d5ecee1e233209bb1f6621897c332f68fa4652e2d23a0d8e2fabce0",
   "page": "https://harhallel.github.io/fonat/",
-  "notes": "תיקון: שינוי טקסט התצוגה כבר לא מפיל את כל הגופנים לפונט ברירת המחדל. וגם כל מה שיצא ב-0.6.5: תגיות שעובדות, תגיות ואוספים בבחירה מרובה, וי מיידי בתפריט הקטגוריה, קטגוריות כותרות וטקסט רץ, חיפוש בעברית ומיון בכל מסנן, ומסך גליפים עם כל החלופות.",
-  "published": "2026-12-29"
+  "notes": "סיור קצר בפעם הראשונה, חלון מה חדש אחרי כל עדכון, ייצוא וייבוא הגדרות, וגם / או בכל הסינונים, החרגה בלחיצה ימנית, יצירה ומחיקה של תגיות וקטגוריות, ואוסף Adobe Fonts אוטומטי.",
+  "published": "2026-12-30"
 }
