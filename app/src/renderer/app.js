@@ -1473,6 +1473,8 @@ function facetPop(anchor, kind) {
         toast('נוצרה הקטגוריה "' + name + '"');
       }
       scheduleSave(); draw(); renderList(); renderPills();
+      /* a name made in a filter popover belongs in the management panel too, right away */
+      if (!$('#sidePanel').hidden) renderPanel();
     });
   });
   const inp = popEl && popEl.querySelector('#popNew');
@@ -2029,13 +2031,14 @@ async function boot() {
 
 let updInfo = null;
 
-async function checkUpdateNotice() {
+async function checkUpdateNotice(manual) {
   let r = null;
-  try { r = await window.gopniya.checkUpdate(); } catch (e) { return; }
-  if (!r || !r.newer) return;
+  try { r = await window.gopniya.checkUpdate(); } catch (e) { if (manual) toast('לא הצלחתי לבדוק עכשיו'); return false; }
+  if (!r) { if (manual) toast('לא הצלחתי לבדוק עכשיו'); return false; }
+  if (!r.newer) { if (manual) toast('הגרסה הזו היא האחרונה'); return false; }
   updInfo = r;
   const host = document.querySelector('.top-right');
-  if (!host || document.getElementById('updBtn')) return;
+  if (!host || document.getElementById('updBtn')) { if (manual) toast('גרסה ' + r.latest + ' מחכה, אפשר לעדכן מהכפתור למעלה'); return true; }
   const b = document.createElement('button');
   b.id = 'updBtn';
   b.className = 'pill upd';
@@ -2047,6 +2050,8 @@ async function checkUpdateNotice() {
     const ready = await window.gopniya.updateReady();
     if (ready && ready.version === r.latest) { updPhase('ready'); window.gopniya.installOnQuit(true); }
   } catch (e) {}
+  if (manual) toast('גרסה ' + r.latest + ' זמינה, אפשר לעדכן מהכפתור למעלה');
+  return true;
 }
 
 function openUpdDlg() {
@@ -2550,6 +2555,7 @@ function renderPanel() {
           '<button class="plink" id="replayTour">הצג סיור</button>' +
           '<button class="plink" id="wnOpen">מה חדש</button>' +
         '</div>' +
+        '<button class="plink" id="chkUpd">בדיקת עדכונים</button>' +
         '<button class="plink" id="contactBtn">משהו לא עובד? כתבו לנו</button>' +
         '<div class="pnote">ההגדרות נשמרות במחשב הזה בלבד. אפשר להעביר אותן למחשב אחר בקובץ.</div>' +
       '</div>' +
@@ -2641,6 +2647,7 @@ function wirePanel() {
     if (e.target.closest('#expState')) { exportSettings(); return; }
     if (e.target.closest('#replayTour')) { closePanel(); showOnboard(); return; }
     if (e.target.closest('#wnOpen')) { closePanel(); showWhatsNew(state.appVersion || ''); return; }
+    if (e.target.closest('#chkUpd')) { closePanel(); checkUpdateNotice(true); return; }
     if (e.target.closest('#impState')) { importSettings(); return; }
     if (e.target.closest('#contactBtn')) { window.gopniya.openUrl('https://harhallel.github.io/fonat/contact.html'); return; }
     const del = e.target.closest('[data-pdel]');
