@@ -2563,8 +2563,8 @@ function renderPanel() {
         '<div class="plinks">' +
           '<button class="plink" id="replayTour">הצג סיור</button>' +
           '<button class="plink" id="wnOpen">מה חדש</button>' +
+          '<button class="plink" id="chkUpd">בדיקת עדכונים</button>' +
         '</div>' +
-        '<button class="plink" id="chkUpd">בדיקת עדכונים</button>' +
         '<button class="plink" id="contactBtn">משהו לא עובד? כתבו לנו</button>' +
         '<div class="pnote">ההגדרות נשמרות במחשב הזה בלבד. אפשר להעביר אותן למחשב אחר בקובץ.</div>' +
       '</div>' +
