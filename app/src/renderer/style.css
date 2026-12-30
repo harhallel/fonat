@@ -646,6 +646,11 @@ html:not([data-theme="light"]) .act.on.add{background:var(--raise);color:var(--i
 html:not([data-theme="light"]) .chip,
 html:not([data-theme="light"]) .badge{background:#332a47;border-color:#473c60}
 html:not([data-theme="light"]) .chip{color:var(--ink3);font-size:11px}
+/* the plate above is the default for a chip, not a rule that a mark carrying meaning loses
+   its hue: a category set by hand keeps the amber in the dark too, the same way it does in
+   the light theme */
+html:not([data-theme="light"]) .chip.manual,
+html:not([data-theme="light"]) .chip.fchip.manual{color:var(--amber2);background:var(--amber-dim);border-color:var(--amber-line)}
 html:not([data-theme="light"]) .badge{font-size:11px}
 html:not([data-theme="light"]) .badge.s-he.on{color:var(--teal);background:#332a47;border-color:#473c60}
 html:not([data-theme="light"]) .badge.s-en.on{color:var(--ink2);background:#332a47;border-color:#473c60}
