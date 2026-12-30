@@ -771,4 +771,10 @@ html:not([data-theme="light"]) .badge.s-he.on{color:var(--teal);background:color
   .row1{flex-wrap:wrap;row-gap:6px}
   .row1 .spacer{display:none}
   .app.docked .row1{flex-wrap:wrap;row-gap:6px;overflow:visible}
+  /* the panel open in a narrow window keeps the row's two-line shape: the font name and the
+     weight chips stay whole, and the marks take a line of their own instead of squeezing the name */
+  .app.docked .row-top{flex-wrap:wrap;row-gap:5px}
+  .app.docked .fam{max-width:100%;flex:1 1 auto;min-width:0}
+  .app.docked .styles{flex:1 1 auto;min-width:0;flex-wrap:nowrap}
+  .app.docked .meta{margin-inline-start:0;justify-content:flex-start;flex:1 1 100%;order:5;flex-wrap:wrap}
 }
