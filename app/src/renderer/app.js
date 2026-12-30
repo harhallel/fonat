@@ -1190,6 +1190,9 @@ function editPop(anchor, keys) {
       h += state.collections.length
         ? state.collections.map(c => '<button class="pop-item ' + (curColls.indexOf(c.id) !== -1 ? 'on' : '') + '" data-coll="' + esc(c.id) + '"><span class="box">' + (curColls.indexOf(c.id) !== -1 ? CHECK : '') + '</span>' + esc(c.name) + '<span class="n">' + c.keys.length + '</span></button>').join('')
         : '<div style="padding:4px 10px 8px;font-size:12px;color:var(--ink3)">' + (multi ? 'אין אוספים. אפשר ליצור מהכפתור "אוספים" למעלה.' : 'אין אוספים. אפשר ליצור מהכפתור "אוספים" למעלה.') + '</div>';
+      /* a collection made right here takes every selected font, so a bulk pick does not
+         have to leave the menu to start one */
+      h += '<input class="pop-input" id="collInput" placeholder="אוסף חדש + Enter">';
       /* a redraw keeps the menu's scroll, so a click on an item further down does not
          throw the list back to the top with the tick out of sight */
       const sc = el.scrollTop;
@@ -1269,6 +1272,18 @@ function editPop(anchor, keys) {
       if (multi) toast('התגית נוספה ל-' + keys.length + ' גופנים');
       const again = el.querySelector('#tagInput');
       if (again) again.focus();
+    });
+    el.addEventListener('keydown', ev => {
+      if (ev.key !== 'Enter' || !ev.target.closest('#collInput')) return;
+      const name = ev.target.value.trim();
+      if (!name) return;
+      const coll = { id: 'c' + Date.now().toString(36), name: name, keys: [] };
+      keys.forEach(k => { if (coll.keys.indexOf(k) === -1) coll.keys.push(k); });
+      state.collections.push(coll);
+      scheduleSave(); draw(); renderPills(); renderPanel();
+      toast(keys.length > 1 ? 'נוצר האוסף "' + name + '" עם ' + keys.length + ' גופנים' : 'נוצר האוסף "' + name + '"');
+      const again2 = el.querySelector('#collInput');
+      if (again2) again2.focus();
     });
   });
   const inp = popEl && popEl.querySelector('#tagInput');
