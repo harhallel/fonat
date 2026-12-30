@@ -294,8 +294,10 @@ function tagList() {
 
 /* ---------- faces ---------- */
 let faceSeq = 0, faceBytes = 0;
-const FACE_BUDGET = 170 * 1024 * 1024;
-const FACE_MAX = 60;   /* a scroll pass touched 102 faces; 60 covers what is on screen twice over */
+const FACE_BUDGET = 240 * 1024 * 1024;
+/* a scroll pass touched 102 faces, and 60 meant the list reloaded a face it had just dropped
+   as soon as someone scrolled back up; the cache now holds a full pass and a half */
+const FACE_MAX = 140;
 const faceCache = new Map();
 const facePromises = new Map();
 
@@ -311,8 +313,18 @@ function dropFace(key) {
     el.classList.remove('loaded');
   });
 }
+/* a face that a row on screen is wearing is not a candidate: dropping it is what made the
+   preview flip back to the fallback font mid-scroll */
+function faceInUse(id) { return !!document.querySelector('[data-face="' + id + '"]'); }
 function trimFaces() {
-  while (faceCache.size > 1 && (faceBytes > FACE_BUDGET || faceCache.size > FACE_MAX)) dropFace(faceCache.keys().next().value);
+  if (faceBytes <= FACE_BUDGET && faceCache.size <= FACE_MAX) return;
+  for (const key of Array.from(faceCache.keys())) {
+    if (faceBytes <= FACE_BUDGET && faceCache.size <= FACE_MAX) break;
+    if (faceCache.size <= 1) break;
+    const v = faceCache.get(key);
+    if (!v || faceInUse(v.id)) continue;
+    dropFace(key);
+  }
 }
 function getFace(ps) {
   const face = state.faceByPs.get(ps);
@@ -658,6 +670,13 @@ function glyphSlot(face, ch, title, on) {
 function faceOf(f) { return state.faceByPs.get(f.active) || f.faces[0] || null; }
 const ADOBE_TAG = '__adobe';
 function adobeCount() { return state.families.filter(f => f.source === 'adobe').length; }
+/* every foundry name already in use, so a second spelling cannot be born */
+function knownFoundryNames() {
+  const set = new Set();
+  foundryList().forEach(([name]) => set.add(name));
+  Object.keys(state.foundryByFamily || {}).forEach(k => { const v = state.foundryByFamily[k]; if (v) set.add(v); });
+  return Array.from(set).filter(Boolean).sort((a, b) => a.localeCompare(b, 'he'));
+}
 function foundryOf(f) { return (state.foundryByFamily && state.foundryByFamily[f.key]) || f.foundry || ''; }
 function foundryInitial(name) {
   const m = String(name || '').match(/\p{L}/u);
@@ -863,11 +882,19 @@ function fitGlyph(el, ps, fam) {
 function hydrate(el) {
   const ps = el.getAttribute('data-ps');
   if (!ps || el.classList.contains('loaded')) return;
+  /* the sample sits in the fallback font until its face is ready. For a cached face that is
+     a microtask, so nothing is ever seen; for a cold one the text is dimmed instead of
+     sitting there looking like the real thing, and it comes back up if the font is slow */
+  if (!el.classList.contains('pending')) {
+    el.classList.add('pending');
+    setTimeout(() => el.classList.remove('pending'), 500);
+  }
   getFace(ps).then(id => {
-    if (!id) return;
+    if (!id) { el.classList.remove('pending'); return; }
     el.style.fontFamily = '"' + id + '"';
     el.setAttribute('data-face', id);
     el.classList.add('loaded');
+    el.classList.remove('pending');
     if (el.classList.contains('gbadge')) fitGlyph(el, ps, id);
   });
 }
@@ -952,8 +979,38 @@ function renderList() {
   $$('.row', listEl).forEach(el => rowEls.set(el.getAttribute('data-key'), el));
   $('#emptyLine').hidden = items.length > 0;
   observe();
+  warmBand();
   renderCount();
   renderPills();
+}
+/* a rebuilt band is full of fresh, unloaded samples. Waiting for the intersection observer
+   means the row is already on screen when its face starts loading, which is the flash of the
+   fallback font. So: everything in the viewport loads now, the rest of the band in small
+   slices across the next frames, and the rows just outside it have their faces fetched
+   before they are ever built */
+function warmBand() {
+  const view = scroller.clientHeight || 800;
+  const now = [], later = [];
+  rowEls.forEach(el => {
+    const r = el.getBoundingClientRect();
+    const onScreen = r.bottom > -60 && r.top < view + 60;
+    el.querySelectorAll('.pv').forEach(pv => (onScreen ? now : later).push(pv));
+  });
+  now.forEach(hydrate);
+  /* the whole band, in one pass: it is 15-25 rows of two samples, which is a handful of
+     style writes, and slicing it across frames lost the race with the scrollbar */
+  later.forEach(hydrate);
+  prefetchAround(20);
+}
+function prefetchAround(n) {
+  for (let i = winRange.end; i < Math.min(listItems.length, winRange.end + n); i++) {
+    const f = listItems[i];
+    if (f) getFace(f.active);
+  }
+  for (let i = winRange.start - 1; i >= Math.max(0, winRange.start - n); i--) {
+    const f = listItems[i];
+    if (f) getFace(f.active);
+  }
 }
 /* the band is only rebuilt when the viewport comes near its edge, not on every row it passes:
    a re-render per scrolled row was ten rebuilds a second */
@@ -1153,13 +1210,7 @@ function foundryPop(anchor, key) {
       (f.foundry ? ' (' + esc(f.foundry) + ')' : '') + '</button>';
     const inp = el.querySelector('#fndInput');
     setTimeout(() => { inp.focus(); inp.select(); }, 0);
-    /* every foundry name already in use, so a second spelling cannot be born */
-    const knownFoundries = () => {
-      const set = new Set();
-      foundryList().forEach(([name]) => set.add(name));
-      Object.keys(state.foundryByFamily || {}).forEach(k => { const v = state.foundryByFamily[k]; if (v) set.add(v); });
-      return Array.from(set).filter(Boolean);
-    };
+    const knownFoundries = knownFoundryNames;
     const snap = (v) => {
       const n = normName(v);
       if (!n) return v;
@@ -1293,6 +1344,18 @@ function editPop(anchor, keys) {
       /* a collection made right here takes every selected font, so a bulk pick does not
          have to leave the menu to start one */
       h += '<input class="pop-input" id="collInput" placeholder="אוסף חדש + Enter">';
+      /* the foundry is a typed name, not a list of values, so it gets a field of its own:
+         it applies to every selected font, and a group that does not share one name shows
+         "מעורב" and an empty field rather than the first font's answer */
+      if (multi) {
+        const names = keys.map(k => { const kf = state.byKey.get(k); return kf ? foundryOf(kf) : ''; });
+        const mixed = names.some(n => n !== names[0]);
+        h += '<div class="pop-sep"></div><div class="pop-h">חברה ל-' + keys.length + ' גופנים</div>';
+        h += '<input class="pop-input" id="fndBulk" list="fndBulkList" placeholder="' + (mixed ? 'מעורב' : 'שם החברה') +
+          '" value="' + (mixed ? '' : esc(names[0] || '')) + '" spellcheck="false">';
+        h += '<datalist id="fndBulkList">' + knownFoundryNames().map(n => '<option value="' + esc(n) + '"></option>').join('') + '</datalist>';
+        h += '<div class="pop-hint">השם יישמר לכל הגופנים הנבחרים. שדה ריק מחזיר אותם לזיהוי האוטומטי.</div>';
+      }
       /* a redraw keeps the menu's scroll, so a click on an item further down does not
          throw the list back to the top with the tick out of sight */
       const sc = el.scrollTop;
@@ -1372,6 +1435,20 @@ function editPop(anchor, keys) {
       if (multi) toast('התגית נוספה ל-' + keys.length + ' גופנים');
       const again = el.querySelector('#tagInput');
       if (again) again.focus();
+    });
+    el.addEventListener('keydown', ev => {
+      if (ev.key !== 'Enter' || !ev.target.closest('#fndBulk')) return;
+      ev.preventDefault();
+      const v = ev.target.value.trim();
+      if (!state.foundryByFamily) state.foundryByFamily = {};
+      keys.forEach(k => {
+        const kf = state.byKey.get(k);
+        if (!kf) return;
+        if (!v || v === (kf.foundry || '')) delete state.foundryByFamily[k];
+        else state.foundryByFamily[k] = v;
+      });
+      scheduleSave(); keys.forEach(rerender); renderPills(); renderCount(); draw();
+      toast(v ? 'החברה "' + v + '" נקבעה ל-' + keys.length + ' גופנים' : 'החברה חזרה לזיהוי האוטומטי ל-' + keys.length + ' גופנים');
     });
     el.addEventListener('keydown', ev => {
       if (ev.key !== 'Enter' || !ev.target.closest('#collInput')) return;
@@ -1782,9 +1859,9 @@ function wire() {
   });
   listEl.addEventListener('mouseleave', () => { clearTimeout(hoverTimer); hoverKey = null; });
 
-  $('#bulkCat').addEventListener('click', e => { const k = bulkKeys(); if (k.length) editPop(e.currentTarget, k); });
-  $('#bulkTag').addEventListener('click', e => { const k = bulkKeys(); if (k.length) editPop(e.currentTarget, k); });
-  $('#bulkColl').addEventListener('click', e => { const k = bulkKeys(); if (k.length) editPop(e.currentTarget, k); });
+  /* one menu for the whole group: the three buttons that used to sit here all opened the
+     same combined popover, so they became one "תיוג" button */
+  $('#bulkEdit').addEventListener('click', e => { const k = bulkKeys(); if (k.length) editPop(e.currentTarget, k); });
   $('#bulkFav').addEventListener('click', () => {
     const k = bulkKeys();
     k.forEach(key => setFav(key, true));

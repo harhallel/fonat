@@ -681,6 +681,9 @@ html:not([data-theme="light"]) .row-pv .pv{color:var(--ink)}
 body.pop-open .topbar,body.pop-open .ghead{-webkit-app-region:no-drag}
 /* a sample the font cannot really set is shown faded, the way the old preview read,
    while the badge beside it says why */
+/* a sample whose face is still on its way: dimmed for a moment instead of reading as the
+   fallback font, and it comes back to full strength the instant the face lands */
+.pv.pending{opacity:.5}
 .pv.miss,.pv.miss.loaded{opacity:.42}
 html[data-theme="light"] .pv.miss,html[data-theme="light"] .pv.miss.loaded{opacity:.38}
 
