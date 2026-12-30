@@ -747,3 +747,13 @@ html[data-theme="light"] .obw-acts .btn.primary{color:#fffdf6}
 .pdel{flex:0 0 auto;width:24px;height:24px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:6px;background:none;color:var(--ink3);font:inherit;font-size:14px;line-height:1;cursor:pointer}
 .pdel:hover{color:var(--ink);border-color:var(--line2)}
 .pdel.arm{width:auto;padding:0 8px;color:#ff8a80;border-color:#ff8a80;font-size:12px}
+
+/* ---------- one measure for every mark on a row ----------
+   the language marks, the collection chips and the source badge used to carry different
+   font sizes and padding, so they sat at different heights and never shared a baseline */
+article.row .chip,
+article.row .badge{height:20px;line-height:18px;padding:0 7px;font-size:10.5px;box-sizing:border-box}
+article.row .chip.fchip{width:22px;max-width:22px;padding:0;justify-content:center}
+article.row .badge.gl,
+article.row .badge.s-gl{padding:0 4px;min-width:20px}
+article.row .bgrp{align-items:center}
