@@ -136,6 +136,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
 .chip.foundry{max-width:112px;border-color:transparent;background:transparent;padding:0 2px;color:var(--ink3)}
 .chip.tag{color:var(--sky);border-color:color-mix(in srgb,var(--sky) 38%,transparent);background:color-mix(in srgb,var(--sky) 13%,transparent)}
 .chip.coll{color:var(--violet);border-color:color-mix(in srgb,var(--violet) 38%,transparent);background:color-mix(in srgb,var(--violet) 13%,transparent)}
+/* the source mark: the tag chip's shape and size, its own hue so it never reads as a tag */
+.chip.src{color:var(--violet);border-color:color-mix(in srgb,var(--violet) 38%,transparent);background:color-mix(in srgb,var(--violet) 13%,transparent);font-weight:600}
 .badge{display:inline-flex;align-items:center;font-size:10px;line-height:18px;padding:0 6px;border-radius:6px;
   border:1px solid var(--line);color:var(--ink3);white-space:nowrap;opacity:.4}
 .badge.on{opacity:1;color:var(--teal);border-color:color-mix(in srgb,var(--teal) 42%,transparent);background:color-mix(in srgb,var(--teal) 14%,transparent)}
@@ -221,6 +223,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
 .cmp-name .x{margin-inline-start:auto;color:var(--ink3);font-size:15px}
 .cmp-name .x:hover{color:var(--rose)}
 .cmp-meta{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+/* a foundry name in the compare column gets room, and one that still runs long ends in an ellipsis
+   instead of a cut word: inline-block is what lets text-overflow work inside a chip */
+.cmp-meta .chip{display:inline-block;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 .cmp-meta>*{flex:0 0 auto}
 .cmp-sample{font-size:42px;line-height:1.32;color:#fff;word-break:break-word}
 .cmp-line{font-size:21px;line-height:1.45;color:rgba(247,244,238,.66);border-top:1px solid var(--line);padding-top:12px;margin-top:auto}
@@ -517,6 +522,7 @@ input[type=range]::-webkit-slider-thumb{border-radius:0;width:9px;height:16px;ba
 .badge.src{color:var(--violet);border-color:color-mix(in srgb,var(--violet) 50%,transparent);background:color-mix(in srgb,var(--violet) 14%,transparent)}
 .chip.tag{color:var(--sky);border-color:color-mix(in srgb,var(--sky) 40%,transparent);background:color-mix(in srgb,var(--sky) 12%,transparent)}
 .chip.coll{color:var(--violet);border-color:color-mix(in srgb,var(--violet) 40%,transparent);background:color-mix(in srgb,var(--violet) 12%,transparent)}
+.chip.src{color:var(--violet);border-color:color-mix(in srgb,var(--violet) 40%,transparent);background:color-mix(in srgb,var(--violet) 12%,transparent);font-weight:600}
 .chip.foundry{color:var(--ink3)}
 .chip.fchip{border-radius:0;background:rgba(var(--ov),.07);border-color:var(--line2)}
 .act{border-radius:0;width:26px;height:26px}
@@ -779,7 +785,11 @@ html:not([data-theme="light"]) .badge.s-he.on{color:var(--teal);background:color
   .app.docked .fam{max-width:100%;flex:1 1 auto;min-width:0}
   .app.docked .styles{flex:1 1 auto;min-width:0;flex-wrap:nowrap}
   .app.docked .meta{margin-inline-start:0;justify-content:flex-start;flex:1 1 100%;order:5;flex-wrap:wrap}
-  /* a narrow window drops the fixed columns: the marks pack tight against the edge, in the same
-     order, with the source badge still hugging the foundry chip. only the marks that are on take space */
+  /* the two-line row drops the fixed columns: the marks pack tight against the edge in the same
+     order, and only the marks that are on take space */
+  .app.docked .row-top .badge.off{display:none}
+}
+@media (max-width:1000px){
+  /* the row already goes to its own lines here, so the marks pack the same way */
   .row-top .badge.off{display:none}
 }

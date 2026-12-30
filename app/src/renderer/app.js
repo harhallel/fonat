@@ -689,6 +689,9 @@ function metaHTML(f) {
   /* the language group stays together: Hebrew, English, then the extra languages count.
      the glyph badges come after it, as one block of their own. */
   out.push('<span class="bgrp">' +
+    /* where a font comes from is a mark like the others: a chip at a fixed place in the cluster,
+       to the right of the language badges, so the & and en columns never move */
+    (f.source === 'adobe' ? '<span class="chip src" title="גופן מספריית Adobe Fonts">Adobe</span>' : '') +
     badgeSlot('s-he', f.he, 'תומך בעברית', 'עבר') +
     badgeSlot('s-en', f.latin, 'תומך בלטינית', 'en') +
     badgeSlot('s-more', extra.length > 0, extra.map(s => SCRIPT_LABEL[s] || s).join(', '), '+') +
@@ -700,10 +703,6 @@ function metaHTML(f) {
     '</span>' +
     foundryChip(f) +
   '</span>');
-  /* the source mark keeps a column of its own, anchored to the fixed badge group so every
-     row puts it in the same place, and a row without it leaves the same gap */
-  out.push('<span class="srcslot">' + (f.source === 'adobe'
-    ? '<span class="badge src" title="גופן מספריית Adobe Fonts">Adobe</span>' : '') + '</span>');
   return out.join('');
 }
 /* families whose weight list is open: kept outside the row so a re-render does not close it.
