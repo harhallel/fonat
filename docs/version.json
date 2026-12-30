@@ -1,12 +1,12 @@
 {
-  "version": "0.8.3",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.8.3.exe",
+  "version": "0.8.4",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Update-0.8.4.exe",
   "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
-  "size": 159631531,
-  "sha256": "03f258b472beaa1b9b6e5741f27f58988f1f2c7095d0909c17675528065410c6",
-  "zipSize": 160316140,
-  "zipSha256": "86d5942ef4de2cf9efe9ca30ae688b3970125e60dc61cf4357876c8d9a62ec0f",
+  "size": 159635296,
+  "sha256": "1b817913df04b4e725ac354252cb774aa43428a521602818131515fb824a79d4",
+  "zipSize": 160152972,
+  "zipSha256": "a55d99e248920035367e7c482e3927c0ac8d478fda58b38598ceff41b49e29d8",
   "page": "https://harhallel.github.io/fonat/",
-  "notes": "סרגל הסינון נשבר לשתי שורות בחלון צר ואף פקד לא יוצא מהחלון, שורה נשברת רק כשאין מקום, סימון Adobe חזר לאשכול והעמודות מיושרות, מצב בהיר כהה וקריא יותר, ורשימה מחולנת שמורידה את צריכת הסוללה.",
+  "notes": "תיוג משופר בבחירה מרובה, חלוקה אוטומטית לקטגוריות כבחירה בתפריט הניהול, או/וגם בכל מסנן, משפט דוגמה חדש ותיקוני באגים ותצוגה.",
   "published": "2026-12-30"
 }
