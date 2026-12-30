@@ -1,7 +1,7 @@
 {
   "name": "fonat",
   "productName": "Fonat",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "פונאט — ספריית הגופנים במחשב",
   "main": "src/main.js",
   "author": "Instinct",

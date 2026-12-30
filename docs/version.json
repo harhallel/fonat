@@ -1,12 +1,12 @@
 {
-  "version": "0.8.2",
-  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.8.2.exe",
+  "version": "0.8.3",
+  "url": "https://github.com/harhallel/fonat/releases/latest/download/Fonat-Setup-0.8.3.exe",
   "portable": "https://github.com/harhallel/fonat/releases/latest/download/fonat-win64.zip",
-  "size": 159686917,
-  "sha256": "b3f4c5c3898415ff59958d72cbff8d77eeb86e1b338c82f871c5f98a556168d5",
-  "zipSize": 159649028,
-  "zipSha256": "28536ea0a38b4faebd7dc4fb322cc497f6ff02754843a223889d7617087a3999",
+  "size": 159631531,
+  "sha256": "03f258b472beaa1b9b6e5741f27f58988f1f2c7095d0909c17675528065410c6",
+  "zipSize": 160316140,
+  "zipSha256": "86d5942ef4de2cf9efe9ca30ae688b3970125e60dc61cf4357876c8d9a62ec0f",
   "page": "https://harhallel.github.io/fonat/",
-  "notes": "מצב בהיר מסודר בכל המסכים והטוסטים, ערכת נושא נשמרת, אוסף Adobe Fonts אוטומטי, בדיקת עדכון ידנית בהגדרות, בלי נקודות צבע בתגיות ובאוספים, ורענון חי של פאנל הניהול.",
+  "notes": "סרגל הסינון נשבר לשתי שורות בחלון צר ואף פקד לא יוצא מהחלון, שורה נשברת רק כשאין מקום, סימון Adobe חזר לאשכול והעמודות מיושרות, מצב בהיר כהה וקריא יותר, ורשימה מחולנת שמורידה את צריכת הסוללה.",
   "published": "2026-12-30"
 }
