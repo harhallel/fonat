@@ -148,6 +148,7 @@ a.brandlink{display:flex;align-items:center;gap:12px;text-decoration:none;color:
 (function(){
   var hdr = document.getElementById('hdr');
   var mark = document.querySelector('.hero-mark');
+  if(!hdr || !mark) return;
   function upd(){ hdr.classList.toggle('show', mark.getBoundingClientRect().bottom < 40); }
   window.addEventListener('scroll', upd, { passive: true });
   window.addEventListener('resize', upd);
@@ -163,14 +164,30 @@ a.brandlink{display:flex;align-items:center;gap:12px;text-decoration:none;color:
     var d={name:f.name.value, contact:f.contact.value, message:f.message.value, website:f.website.value};
     if(!d.message.trim()){ out.textContent='צריך לכתוב הודעה'; return; }
     btn.disabled=true; out.textContent='שולח...';
-    fetch('https://fonat-contact.harhallel.workers.dev/', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(d)})
-      .then(function(r){ return r.json().catch(function(){ return {ok:false}; }); })
+    var MAILTO='fonat@mail.instinct.com';
+    function send(tries){
+      return fetch('https://fonat-contact.harhallel.workers.dev/', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(d)})
+        .then(function(r){ return r.json().catch(function(){ return {ok:false}; }); })
+        .catch(function(){ if(tries>1) return send(tries-1); return {ok:false,net:true}; });
+    }
+    function failed(){
+      out.textContent='השליחה לא עברה. אפשר לנסות שוב.';
+      var alt=document.getElementById('cfalt'), a=document.getElementById('cfaltlink');
+      if(MAILTO && alt && a){
+        var mac=(new URLSearchParams(location.search).get('topic')==='mac');
+        var subj=mac?'פונאט · בקשת בודק מק':'פונאט · פנייה מהאתר';
+        var NL=String.fromCharCode(10);
+        var body=d.message+(d.name?NL+NL+d.name:'')+(d.contact?NL+d.contact:'');
+        a.href='mailto:'+MAILTO+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
+        alt.hidden=false;
+      }
+    }
+    send(2)
       .then(function(j){
         if(j && j.ok){ f.reset(); out.textContent='נשלח. תודה.'; }
         else if(j && j.error==='rate'){ out.textContent='כבר נשלחה הודעה ממש עכשיו. נסו שוב בעוד דקה.'; }
-        else { out.textContent='השליחה לא עברה. אפשר לנסות שוב.'; }
+        else { failed(); }
       })
-      .catch(function(){ out.textContent='השליחה לא עברה. אפשר לנסות שוב.'; })
       .then(function(){ btn.disabled=false; });
   });
 })();
