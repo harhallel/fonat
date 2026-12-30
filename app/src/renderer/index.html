@@ -40,10 +40,6 @@
       <button class="pill" id="fTags" data-facet="tags">תגיות<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
       <button class="pill" id="fColl" data-facet="colls">אוספים<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
       <button class="pill" id="tContains" title="סינון לפי מה שיש בגופן">מכיל<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
-      <div class="seg" id="tMode" hidden title="איך משולבים הסינונים">
-        <button type="button" data-mode="and">וגם</button>
-        <button type="button" data-mode="or">או</button>
-      </div>
       <div class="sep"></div>
       <button class="pill" id="tFav" title="רק מועדפים">מועדפים</button>
       <button class="pill" id="tViewed" title="גופנים שנצפו לאחרונה">נצפו לאחרונה</button>
@@ -186,6 +182,23 @@
         <div class="ov-acts">
           <button class="btn ghost" id="wnLink">לכל השינויים</button>
           <button class="btn primary" id="wnClose">סגור</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="clsAsk" hidden>
+  <div class="ov-card wn" role="dialog" aria-modal="true" aria-labelledby="clsTitle">
+    <div class="ov-body">
+      <div class="ov-step">ברוכים הבאים</div>
+      <h2 id="clsTitle">חלוקה אוטומטית לקטגוריות</h2>
+      <p class="cls-text">התוכנה יכולה לחלק לקטגוריות אוטומטית, אבל זה לא יהיה מושלם. תמיד אפשר לתקן ידנית.</p>
+      <div class="ov-foot">
+        <div class="ov-dots"></div>
+        <div class="ov-acts">
+          <button class="btn primary" id="clsYes">לסווג אוטומטית</button>
+          <button class="btn ghost" id="clsNo">תודה, אני אסווג בעצמי</button>
         </div>
       </div>
     </div>

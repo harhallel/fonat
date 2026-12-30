@@ -58,7 +58,11 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const state = {
   families: [], byKey: new Map(), faceByPs: new Map(),
   query: '', cats: [], langs: [], foundries: [], tags: [], colls: [],
-  contains: { niqqud: false, taamim: false, digits: false, symbols: false }, anyMode: false,
+  contains: { niqqud: false, taamim: false, digits: false, symbols: false },
+  /* how the selections inside one filter combine: two categories are 'or' until the small
+     switch in that filter's menu says 'and'. between different filters it is always 'and'. */
+  facetMode: { cats: 'or', langs: 'or', foundries: 'or', tags: 'or', colls: 'or' },
+  autoClassify: true, clsAsked: false,
   rateSort: false, hideDisliked: false, knownKeys: null, newKeys: [],
   favView: false, viewedView: false,
   dir: 'asc',
@@ -79,6 +83,7 @@ function serialize() {
     favorites: state.favorites, customCats: state.customCats, ratings: state.ratings, overrides: state.overrides, tags: state.tagsByFamily, tagNames: state.tagNames,
     collections: state.collections, viewed: state.viewed, exclusions: state.exclusions, foundries: state.foundryByFamily || {},
     adobeNo: state.adobeNo, onboarded: state.onboarded, seenVersion: state.seenVersion,
+    facetMode: state.facetMode, autoClassify: state.autoClassify, clsAsked: state.clsAsked,
   };
 }
 function applyTheme() {
@@ -143,6 +148,14 @@ function applySaved(s) {
      version that had no tour gets it once, and can skip it. */
   if (typeof s.onboarded === 'boolean') state.onboarded = s.onboarded;
   if (typeof s.seenVersion === 'string') state.seenVersion = s.seenVersion;
+  if (s.facetMode && typeof s.facetMode === 'object') {
+    for (const k of ['cats', 'langs', 'foundries', 'tags', 'colls']) {
+      if (s.facetMode[k] === 'and' || s.facetMode[k] === 'or') state.facetMode[k] = s.facetMode[k];
+    }
+  }
+  /* an install that predates the question keeps the classification it has been using */
+  if (s.autoClassify === false) state.autoClassify = false;
+  if (s.clsAsked === true) state.clsAsked = true;
 }
 
 /* ---------- helpers ---------- */
@@ -201,13 +214,16 @@ function autoCats(f) {
   if (g && out.indexOf(g) === -1) out.push(g);
   return out;
 }
+/* a category set by hand wins; otherwise the classifier's answer, unless the person turned
+   the classifier off, in which case the font is simply unclassified until they say otherwise */
 function catsOf(f) {
   const o = cleanCats(state.overrides[f.key]);
-  if (Array.isArray(o)) return o.length ? o : autoCats(f);
+  const auto = state.autoClassify === false ? ['unknown'] : autoCats(f);
+  if (Array.isArray(o)) return o.length ? o : auto;
   if (typeof o === 'string' && o) return [o];
-  return autoCats(f);
+  return auto;
 }
-const isGuess = (f, id) => !state.overrides[f.key] && f.category !== id && guessCat(f) === id;
+const isGuess = (f, id) => state.autoClassify !== false && !state.overrides[f.key] && f.category !== id && guessCat(f) === id;
 const catOf = (f) => catsOf(f)[0] || 'unknown';
 const onPaper = () => document.documentElement.getAttribute('data-theme') === 'light';
 const catColor = (id) => { const c = CAT_BY_ID[id] || CAT_BY_ID.unknown; return (onPaper() && c.light) ? c.light : c.color; };
@@ -568,11 +584,11 @@ function matches(f) {
   const facets = [];
   /* the וגם/או switch applies inside one filter as well as between filters: two categories
      chosen in או give either one, in וגם only a family that sits in both */
-  const pick = (hits) => state.anyMode ? hits.some(Boolean) : hits.every(Boolean);
-  if (state.cats.length) { const fc = catsOf(f); facets.push(pick(state.cats.map(c => fc.indexOf(c) !== -1))); }
-  if (state.langs.length) facets.push(pick(state.langs.map(l => f.scripts.indexOf(l) !== -1)));
-  if (state.foundries.length) facets.push(pick(state.foundries.map(x => foundryOf(f) === x)));
-  if (state.tags.length) { const t = tagsOf(f); facets.push(pick(state.tags.map(x => x === ADOBE_TAG ? f.source === 'adobe' : t.indexOf(x) !== -1))); }
+  const within = (kind, hits) => ((state.facetMode || {})[kind] === 'and' ? hits.every(Boolean) : hits.some(Boolean));
+  if (state.cats.length) { const fc = catsOf(f); facets.push(within('cats', state.cats.map(c => fc.indexOf(c) !== -1))); }
+  if (state.langs.length) facets.push(within('langs', state.langs.map(l => f.scripts.indexOf(l) !== -1)));
+  if (state.foundries.length) facets.push(within('foundries', state.foundries.map(x => foundryOf(f) === x)));
+  if (state.tags.length) { const t = tagsOf(f); facets.push(within('tags', state.tags.map(x => x === ADOBE_TAG ? f.source === 'adobe' : t.indexOf(x) !== -1))); }
   /* values switched to exclusion (right click) take their fonts out, whatever the switch says */
   const ex = state.exclusions || {};
   if ((ex.cats || []).length) { const fc = catsOf(f); if (ex.cats.some(x => fc.indexOf(x) !== -1)) return false; }
@@ -580,12 +596,13 @@ function matches(f) {
   if ((ex.foundries || []).length && ex.foundries.some(x => foundryOf(f) === x)) return false;
   if ((ex.tags || []).length) { const t = tagsOf(f); if (ex.tags.some(x => x === ADOBE_TAG ? f.source === 'adobe' : t.indexOf(x) !== -1)) return false; }
   if ((ex.colls || []).length) { const c = collsOf(f).map(x => x.id); if (ex.colls.some(x => c.indexOf(x) !== -1)) return false; }
-  if (state.colls.length) { const c = collsOf(f).map(x => x.id); facets.push(pick(state.colls.map(x => c.indexOf(x) !== -1))); }
+  if (state.colls.length) { const c = collsOf(f).map(x => x.id); facets.push(within('colls', state.colls.map(x => c.indexOf(x) !== -1))); }
   for (const c of CONTAINS) if (state.contains[c.id] && !hasFeature(f, c.id)) return false;
   if (state.favView) facets.push(isFav(f.key));
   if (state.viewedView) facets.push(!!state.viewed[f.key]);
   if (!facets.length) return true;
-  return state.anyMode ? facets.some(Boolean) : facets.every(Boolean);
+  /* two different filters always narrow each other: a category and a tag mean both */
+  return facets.every(Boolean);
 }
 function currentList() {
   const out = state.families.filter(matches);
@@ -899,6 +916,7 @@ function hydrate(el) {
     el.classList.add('loaded');
     el.classList.remove('pending');
     if (el.classList.contains('gbadge')) fitGlyph(el, ps, id);
+    else if (el.closest && el.closest('.row-pv')) markFade(el.closest('.row-pv').parentElement);
   });
 }
 function observe() {
@@ -983,8 +1001,23 @@ function renderList() {
   $('#emptyLine').hidden = items.length > 0;
   observe();
   warmBand();
+  markFade();
   renderCount();
   renderPills();
+}
+/* a sample wider than its row fades at the edge it runs off, in the direction the text
+   flows. measured per row, because the same sentence fits one font and not the next */
+function markFade(scope) {
+  const box = scope || listEl;
+  if (!box || !box.querySelectorAll) return;
+  box.querySelectorAll('.row-pv').forEach(c => {
+    const pv = c.querySelector('.pv');
+    if (!pv) { c.classList.remove('fade-l', 'fade-r'); return; }
+    const over = pv.getBoundingClientRect().width > c.clientWidth + 2;
+    const heb = /[\u0590-\u05FF]/.test(pv.textContent);
+    c.classList.toggle('fade-l', over && heb);
+    c.classList.toggle('fade-r', over && !heb);
+  });
 }
 /* a rebuilt band is full of fresh, unloaded samples. Waiting for the intersection observer
    means the row is already on screen when its face starts loading, which is the flash of the
@@ -1080,7 +1113,8 @@ function viewDirty() {
   if (state.query.trim()) return true;
   if (state.cats.length || state.langs.length || state.foundries.length || state.tags.length || state.colls.length) return true;
   if (CONTAINS.some(c => state.contains[c.id])) return true;
-  if (state.anyMode || state.rateSort || state.hideDisliked || state.favView || state.viewedView) return true;
+  if (['cats', 'langs', 'foundries', 'tags', 'colls'].some(k => (state.facetMode || {})[k] === 'and')) return true;
+  if (state.rateSort || state.hideDisliked || state.favView || state.viewedView) return true;
   if (state.dir !== 'asc') return true;
   if (state.preview !== VIEW_DEFAULTS.preview) return true;
   if (Number(state.size) !== VIEW_DEFAULTS.size) return true;
@@ -1095,7 +1129,7 @@ function resetView() {
   state.cats = []; state.langs = []; state.foundries = []; state.tags = []; state.colls = [];
   state.exclusions = { cats: [], langs: [], foundries: [], tags: [], colls: [] };
   CONTAINS.forEach(c => { state.contains[c.id] = false; });
-  state.anyMode = false;
+  for (const k of ['cats', 'langs', 'foundries', 'tags', 'colls']) state.facetMode[k] = 'or';
   state.rateSort = false; state.hideDisliked = false;
   state.favView = false; state.viewedView = false;
   state.dir = 'asc';
@@ -1128,17 +1162,6 @@ function renderPills() {
   set('#tFav', state.favView, state.families.filter(f => state.ratings[f.key] === 1).length);
   set('#tRate', state.rateSort || state.hideDisliked, 0);
   set('#tViewed', state.viewedView, 0);
-  /* the switch acts on selections, not on filter groups: two categories chosen inside one
-     filter are two filters too, and the switch has to reach them */
-  const facetsOn = state.cats.length + state.langs.length + state.foundries.length +
-    state.tags.length + state.colls.length + EX_KINDS.reduce((n, k) => n + exList(k).length, 0) +
-    containsCount() + (state.favView ? 1 : 0) + (state.viewedView ? 1 : 0);
-  const mode = $('#tMode');
-  /* the switch stays on screen so it can be found; it only acts once two filters are on */
-  mode.hidden = false;
-  mode.classList.toggle('dim', facetsOn < 2);
-  mode.title = facetsOn < 2 ? 'שילוב סינונים: נדלק כשיש שני סינונים ומעלה' : 'איך משולבים הסינונים';
-  mode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('data-mode') === (state.anyMode ? 'or' : 'and')));
   $('#sortBtn').textContent = state.dir === 'asc' ? 'A–Z' : 'Z–A';
   $('#sortBtn').style.opacity = state.viewedView ? '.45' : '1';
   syncResetBtn();
@@ -1617,7 +1640,16 @@ function facetPop(anchor, kind) {
         : '<div class="pop-empty">' + (all.length ? 'אין התאמה לחיפוש' : (kind === 'colls' ? 'עוד אין אוספים. אפשר ליצור כאן.' : 'אין מה לבחור עדיין')) + '</div>';
     };
     const draw = () => {
-      el.innerHTML = '<div class="pop-h">' + FACETS[kind].title + '</div>' +
+      /* two values inside one filter can mean either one of them or both, and the switch for
+         that belongs here, next to the values it acts on, not in the toolbar */
+      const modeOn = (state.facetMode || {})[kind] === 'and';
+      const modeHTML = state[kind].length >= 2
+        ? '<div class="pop-mode" role="group" aria-label="איך משולבים הערכים שסומנו">' +
+            '<button type="button" data-fmode="or" class="' + (!modeOn ? 'on' : '') + '">או</button>' +
+            '<button type="button" data-fmode="and" class="' + (modeOn ? 'on' : '') + '">וגם</button>' +
+          '</div>'
+        : '';
+      el.innerHTML = '<div class="pop-hrow"><div class="pop-h">' + FACETS[kind].title + '</div>' + modeHTML + '</div>' +
         '<div class="pop-sw"><input class="pop-search" type="search" placeholder="חיפוש ברשימה" aria-label="חיפוש ברשימה" autocomplete="off" spellcheck="false"></div>' +
         '<div class="pop-list"></div>' +
         (NEW_LABEL[kind] ? '<div class="pop-sep"></div><input class="pop-input" id="popNew" placeholder="' + NEW_LABEL[kind] + '">' : '') +
@@ -1634,6 +1666,12 @@ function facetPop(anchor, kind) {
       drawList();
     });
     el.addEventListener('click', ev => {
+      const fm = ev.target.closest('[data-fmode]');
+      if (fm) {
+        state.facetMode[kind] = fm.getAttribute('data-fmode');
+        scheduleSave(); draw(); renderList(); renderPills();
+        return;
+      }
       if (ev.target.closest('[data-clear]')) {
         state[kind] = [];
         scheduleSave(); draw(); renderList();
@@ -1776,13 +1814,6 @@ function wire() {
     if (!chip) return;
     e.preventDefault();
     toggleEx('tags', chip.getAttribute('data-tag'));
-  });
-  $('#tMode').addEventListener('click', e => {
-    const b = e.target.closest('button[data-mode]');
-    if (!b) return;
-    if ($('#tMode').classList.contains('dim')) { toast('"וגם / או" נכנס לפעולה כשיש שני סינונים ומעלה'); return; }
-    state.anyMode = b.getAttribute('data-mode') === 'or';
-    renderList();
   });
   $('#sortBtn').addEventListener('click', () => {
     if (state.viewedView) { toast('בתצוגת "נצפו לאחרונה" הסדר הוא לפי זמן הצפייה'); return; }
@@ -2085,6 +2116,24 @@ let pendingNotes = '';
 function closeOnboard() {
   const ov = $('#onboard');
   if (ov) ov.hidden = true;
+  /* the classification question comes right after the tour, and also for someone who skipped
+     it: it is the first decision about the list, not part of the tour */
+  if (!state.clsAsked) { showClsAsk(); return; }
+  if (pendingNotes) { const v = pendingNotes; pendingNotes = ''; state.seenVersion = v; scheduleSave(); showWhatsNew(v); }
+}
+
+function showClsAsk() {
+  const ov = $('#clsAsk');
+  if (!ov) return;
+  ov.hidden = false;
+}
+function answerClsAsk(auto) {
+  state.autoClassify = !!auto;
+  state.clsAsked = true;
+  const ov = $('#clsAsk');
+  if (ov) ov.hidden = true;
+  scheduleSave();
+  renderList(); renderPills(); renderPanel();
   if (pendingNotes) { const v = pendingNotes; pendingNotes = ''; state.seenVersion = v; scheduleSave(); showWhatsNew(v); }
 }
 
@@ -2214,6 +2263,8 @@ function wireIntro() {
     if (obStep < ONBOARD.length - 1) { obStep++; renderObStep(); } else closeOnboard();
   });
   $('#obSkip').addEventListener('click', closeOnboard);
+  $('#clsYes').addEventListener('click', () => answerClsAsk(true));
+  $('#clsNo').addEventListener('click', () => answerClsAsk(false));
   $('#obwSkip').addEventListener('click', closeOnboard);
   $('#obwNext').addEventListener('click', () => { obStep = 1; renderObStep(); });
   $('#wnClose').addEventListener('click', closeWhatsNew);
@@ -2772,7 +2823,7 @@ function renderPanel() {
   const tags = tagList().map(([name, n]) => ({ id: name, label: name, n, on: state.tags.indexOf(name) !== -1 }));
   const colls = state.collections.map(c => ({ id: c.id, label: c.name, n: collCount(c.id), on: state.colls.indexOf(c.id) !== -1 }));
 
-  const section = (title, rows, kind, addLabel) => {
+  const section = (title, rows, kind, addLabel, extra) => {
     let h = '<div class="psec"><h4>' + title + '</h4>';
     h += rows.length ? rows.map(r =>
       '<div class="prowline">' +
@@ -2783,6 +2834,7 @@ function renderPanel() {
       '</div>').join('')
       : '<div class="pempty">אין עדיין</div>';
     if (addLabel) h += '<input class="pop-input padd" data-padd="' + kind + '" placeholder="' + addLabel + '">';
+    if (extra) h += extra;
     h += '</div>';
     return h;
   };
@@ -2790,7 +2842,12 @@ function renderPanel() {
   el.innerHTML =
     '<div class="phead"><b>ניהול</b><button class="pclose" id="panelClose" aria-label="סגירה">×</button></div>' +
     '<div class="pbody">' +
-      section('קטגוריות', cats, 'cats', 'קטגוריה חדשה + Enter') +
+      section('קטגוריות', cats, 'cats', 'קטגוריה חדשה + Enter',
+        '<div class="pcatreset"><button class="btn sm" id="autoClsBtn" title="' +
+        (state.autoClassify === false
+          ? 'מחזיר את החלוקה האוטומטית לקטגוריות. שיוכים שקבעתם ביד לא משתנים.'
+          : 'מכבה את החלוקה האוטומטית. שיוכים שקבעתם ביד, חברה, תגיות ואוספים לא משתנים.') +
+        '">' + (state.autoClassify === false ? 'הפעל חלוקה אוטומטית' : 'אפס חלוקה אוטומטית') + '</button></div>') +
       section('תגיות', tags, 'tags', 'תגית חדשה + Enter') +
       section('אוספים', colls, 'colls', 'אוסף חדש + Enter') +
       '<div class="psec pfoot">' +
@@ -2897,6 +2954,15 @@ function wirePanel() {
     if (e.target.closest('#wnOpen')) { closePanel(); showWhatsNew(state.appVersion || ''); return; }
     if (e.target.closest('#chkUpd')) { closePanel(); checkUpdateNotice(true); return; }
     if (e.target.closest('#impState')) { importSettings(); return; }
+    if (e.target.closest('#autoClsBtn')) {
+      state.autoClassify = state.autoClassify === false;
+      state.clsAsked = true;
+      scheduleSave(); renderList(); renderPills(); renderPanel();
+      toast(state.autoClassify === false
+        ? 'החלוקה האוטומטית כבויה. גופנים שקבעתם ביד נשארו כמו שהם'
+        : 'החלוקה האוטומטית חזרה לפעול');
+      return;
+    }
     if (e.target.closest('#contactBtn')) { window.gopniya.openUrl('https://harhallel.github.io/fonat/contact.html'); return; }
     const del = e.target.closest('[data-pdel]');
     if (del) {
