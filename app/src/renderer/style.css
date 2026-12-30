@@ -765,5 +765,10 @@ html:not([data-theme="light"]) .chip.coll{color:#b39ddb;border-color:color-mix(i
 html:not([data-theme="light"]) .badge.s-en.on{color:#8ab4f8;background:color-mix(in srgb,#8ab4f8 14%,transparent);border-color:color-mix(in srgb,#8ab4f8 46%,transparent)}
 html:not([data-theme="light"]) .badge.s-he.on{color:var(--teal);background:color-mix(in srgb,var(--teal) 14%,transparent);border-color:color-mix(in srgb,var(--teal) 46%,transparent)}
 
-/* one column for the source mark, in every row */
-.srcslot{width:46px;flex:none;display:inline-flex;align-items:center}
+/* a narrow window keeps every control reachable: the filter row breaks into two lines
+   instead of pushing its left end past the window edge, which the body never scrolls to */
+@media (max-width:1160px){
+  .row1{flex-wrap:wrap;row-gap:6px}
+  .row1 .spacer{display:none}
+  .app.docked .row1{flex-wrap:wrap;row-gap:6px;overflow:visible}
+}
