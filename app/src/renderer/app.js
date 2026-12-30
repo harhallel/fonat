@@ -1380,7 +1380,7 @@ const ADOBE_COLL_NAME = 'Adobe Fonts';
 function ensureAdobeCollection() {
   if (state.adobeNo) return false;
   const keys = adobeKeys();
-  if (!keys.length) return ensureAdobeCollection();
+  if (!keys.length) return false;
   const coll = adobeCollection(true, ADOBE_COLL_NAME);
   let changed = false;
   keys.forEach(k => { if (coll.keys.indexOf(k) === -1) { coll.keys.push(k); changed = true; } });
