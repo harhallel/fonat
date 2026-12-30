@@ -889,6 +889,7 @@ let winRange = { start: 0, end: 0 };
 let scrollTick = 0;
 
 const DEFAULT_ROW_H = 90;
+function invalidateHeights() { heightsFor = ''; }
 function rowHeight(f) {
   return rowHeights.get(f.key) || DEFAULT_ROW_H;
 }
@@ -1880,6 +1881,9 @@ function refreshPreview() {
 }
 function applySize() {
   document.documentElement.style.setProperty('--pv', state.size + 'px');
+  /* the sample size decides every row's height, so the windowed list has to measure again */
+  invalidateHeights();
+  if (listItems.length) renderList();
   $('#sizeVal').textContent = state.size + 'px';
   const el = $('#size');
   el.style.setProperty('--fill', ((state.size - 18) / 46 * 100) + '%');
