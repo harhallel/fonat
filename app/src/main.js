@@ -14,6 +14,21 @@ protocol.registerSchemesAsPrivileged([
 
 // --- app identity + one-time migration from the old data folder ---
 app.setName('Fonat');
+/* one copy at a time: a second launch (a double click on the shortcut, or the app started
+   again while the update installer is still finishing) focuses the window that is already
+   open instead of putting a second copy on screen */
+const singleInstance = app.requestSingleInstanceLock();
+if (!singleInstance) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (win && !win.isDestroyed()) {
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+    }
+  });
+}
 (() => {
   try {
     const base = app.getPath('appData');
@@ -91,6 +106,7 @@ function updLog(line) {
 const UPD_DIR = () => path.join(app.getPath('userData'), 'updates');
 let updBusy = false;
 let updReady = null;
+let updLaunched = false;
 let updOnQuit = false;
 
 function sendUpd(payload) {
@@ -191,9 +207,15 @@ function downloadUpdate(meta) {
 }
 
 function launchInstaller() {
+  /* one installer per run: both "install now" and "install on quit" end up here, and a
+     second spawn would install twice and start the app twice */
+  if (updLaunched) return true;
   if (!updReady || !fs.existsSync(updReady.file)) return false;
-  if (!isWin) { updLog('test: not launching the installer here'); return true; }
+  if (!isWin) { updLog('test: not launching the installer here'); updLaunched = true; updReady = null; return true; }
   try { spawn(updReady.file, ['/S'], { detached: true, stdio: 'ignore' }).unref(); } catch (e) { return false; }
+  updLaunched = true;
+  updOnQuit = false;
+  updReady = null;
   return true;
 }
 
@@ -382,6 +404,7 @@ ipcMain.handle('clip:write', async (e, payload) => {
 });
 
 app.whenReady().then(() => {
+  if (!singleInstance) return;
   nativeTheme.themeSource = 'dark';
   Menu.setApplicationMenu(null);
 
@@ -496,5 +519,5 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('before-quit', () => { if (updOnQuit && updReady) launchInstaller(); });
+app.on('before-quit', () => { if (updOnQuit && updReady && !updLaunched) launchInstaller(); });
 app.on('window-all-closed', () => app.quit());
