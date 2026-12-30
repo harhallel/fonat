@@ -87,6 +87,9 @@ function applyTheme() {
 function toggleTheme() {
   state.theme = state.theme === 'light' ? 'dark' : 'light';
   applyTheme();
+  /* the tour is a picture of the app, so it follows the paper too, and it comes first:
+     nothing below should be able to stop it */
+  if (!$('#onboard').hidden) renderObStep();
   renderList(); renderPills();
   $$('.row-pv .pv', listEl).slice(0, 30).forEach(hydrate);
   if (!$('#sidePanel').hidden) renderPanel();
@@ -1764,14 +1767,14 @@ function applySize() {
 const ONBOARD = [
   /* the welcome screen is drawn by the markup itself: no step number, no bottom strip */
   { welcome: true },
-  { img: 'assets/onboard-2.jpg', title: 'סינון שמתאים לעבודה',
+  { img: 'assets/onboard-2.jpg', imgLight: 'assets/onboard-2-light.jpg', title: 'סינון שמתאים לעבודה',
     text: 'מסננים לפי קטגוריה, שפה וחברת פונטים. אפשר לשלב כמה מסננים ביחד: "וגם" מציג רק גופן שעונה על כולם, "או" מציג כל גופן שעונה על אחד מהם.',
     hints: ['כפתור "איפוס תצוגה" מחזיר את המיון, הסינון והטקסט לברירת המחדל.',
       'תפריט הניהול נפתח מהכפתור עם שלושת הקווים, מימין לחיפוש.'] },
-  { img: 'assets/onboard-3.jpg', title: 'קטגוריות, תגיות ואוספים',
+  { img: 'assets/onboard-3.jpg', imgLight: 'assets/onboard-3-light.jpg', title: 'קטגוריות, תגיות ואוספים',
     text: 'לחיצה על הקטגוריה שליד הגופן קובעת לאיזה שימוש הוא מתאים.',
     hint: 'בחירה מרובה מתייגת או מסמנת קטגוריה להרבה גופנים בבת אחת.' },
-  { img: 'assets/onboard-4.jpg', title: 'מסך הגליפים',
+  { img: 'assets/onboard-4.jpg', imgLight: 'assets/onboard-4-light.jpg', title: 'מסך הגליפים',
     text: 'כל תו שיש בגופן, עם החלופות והסוואשים שלו.',
     hint: 'לחיצה על תו פותחת הגדלה והעתקה, ואפשר להעתיק גם אותיות חלופיות שיש להן תו משלהן' }
 ];
@@ -1814,7 +1817,13 @@ function renderObStep() {
   if (steps) steps.hidden = isWelcome;
   if (isWelcome) return;
   const img = $('#obImg');
-  if (img) { img.src = st.img; img.alt = st.title; }
+  /* the tour shows the app the way the person is looking at it: each screen has a
+     light shot and a dark one, and the theme picks */
+  if (img) {
+    const light = document.documentElement.getAttribute('data-theme') === 'light';
+    img.src = (light && st.imgLight) ? st.imgLight : st.img;
+    img.alt = st.title;
+  }
   /* numbering starts at the filters screen: 1 of 3 */
   $('#obStep').textContent = 'ברוכים הבאים לפונאט · ' + obStep + ' מתוך ' + (ONBOARD.length - 1);
   $('#obTitle').textContent = st.title;
